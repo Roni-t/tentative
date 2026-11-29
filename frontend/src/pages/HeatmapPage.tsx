@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { Event, HeatmapResponse, HeatmapSlot } from '../types';
 import { HeatmapGrid } from '../components/HeatmapGrid';
+import { ShareLinkQrButton } from '../components/ShareLinkQrButton';
 import { DEMO_TOKEN } from '../utils/demo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -112,7 +113,14 @@ export const HeatmapPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {token && (
+            <ShareLinkQrButton
+              shareToken={token}
+              eventTitle={event.title}
+              className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-medium flex items-center space-x-1.5 transition-colors cursor-pointer"
+            />
+          )}
           <button
             onClick={handleRefresh}
             disabled={refreshing}

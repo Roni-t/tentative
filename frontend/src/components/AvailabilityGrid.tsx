@@ -1,9 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { TimeSlot } from '../types';
-import { formatDateHeading, formatDayName, formatDateSub } from '../utils/format';
+import { formatDayName, formatDateSub } from '../utils/format';
 import { zonedWallTimeToUtc } from '../utils/zoned';
-import { Clock, CheckSquare, XSquare, Sparkles, Calendar, Sun, Briefcase } from 'lucide-react';
+import { shortTimeLabel } from '../utils/timeLabel';
+import { usePaintGrid } from '../utils/usePaintGrid';
+import { Check, Clock, CheckSquare, XSquare, Sparkles, Calendar, Sun, Briefcase } from 'lucide-react';
 
 interface AvailabilityGridProps {
   candidateDates: string[];
@@ -26,8 +28,7 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
 }) => {
   // Selected slot start timestamps stored as ISO string keys
   const [selectedSet, setSelectedSet] = useState<Set<string>>(new Set());
-  const isMouseDownRef = useRef(false);
-  const dragModeRef = useRef<'add' | 'remove'>('add');
+  const isTouchScreen = window.matchMedia('(pointer: coarse)').matches;
 
   // Parse hours
   const [startHour, startMin] = dailyStartTime.split(':').map(Number);
@@ -88,59 +89,23 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
     onSlotsChange(result);
   };
 
-  // Mouse drag handlers
-  const handleSlotMouseDown = (slotIso: string) => {
-    isMouseDownRef.current = true;
-    const isCurrentlySelected = selectedSet.has(slotIso);
-    dragModeRef.current = isCurrentlySelected ? 'remove' : 'add';
+  // The start time of the slot in a given column (day) and row (time)
+  const keyAt = (day: number, row: number) =>
+    getSlotIso(candidateDates[day], timeIncrements[row].hour, timeIncrements[row].minute).startIso;
 
-    const next = new Set(selectedSet);
-    if (dragModeRef.current === 'add') {
-      next.add(slotIso);
-    } else {
-      next.delete(slotIso);
-    }
+  const update = (next: Set<string>) => {
     setSelectedSet(next);
     notifyChange(next);
   };
 
-  const handleSlotMouseEnter = (slotIso: string) => {
-    if (!isMouseDownRef.current) return;
+  const paint = usePaintGrid({ selected: selectedSet, keyAt, onChange: update });
+
+  // Tapping a day name or a time fills that whole line, or clears it if it is already full
+  const toggleLine = (keys: string[]) => {
     const next = new Set(selectedSet);
-    if (dragModeRef.current === 'add') {
-      next.add(slotIso);
-    } else {
-      next.delete(slotIso);
-    }
-    setSelectedSet(next);
-    notifyChange(next);
-  };
-
-  useEffect(() => {
-    const handleMouseUp = () => {
-      isMouseDownRef.current = false;
-    };
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => window.removeEventListener('mouseup', handleMouseUp);
-  }, []);
-
-  // Touch drag support
-  const handleTouchMove = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    const elem = document.elementFromPoint(touch.clientX, touch.clientY);
-    if (elem && elem.getAttribute('data-slot-iso')) {
-      const slotIso = elem.getAttribute('data-slot-iso')!;
-      if (dragModeRef.current === 'add' && !selectedSet.has(slotIso)) {
-        const next = new Set(selectedSet).add(slotIso);
-        setSelectedSet(next);
-        notifyChange(next);
-      } else if (dragModeRef.current === 'remove' && selectedSet.has(slotIso)) {
-        const next = new Set(selectedSet);
-        next.delete(slotIso);
-        setSelectedSet(next);
-        notifyChange(next);
-      }
-    }
+    const full = keys.every((key) => next.has(key));
+    keys.forEach((key) => (full ? next.delete(key) : next.add(key)));
+    update(next);
   };
 
   // Quick Preset Handlers
@@ -180,160 +145,129 @@ export const AvailabilityGrid: React.FC<AvailabilityGridProps> = ({
 
   return (
     <div className="w-full flex flex-col space-y-4 select-none">
-      {/* Schedule Planner Header & Quick Actions Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs glass-panel px-4 py-3 rounded-2xl border border-zinc-800 bg-zinc-950/80">
-        <div className="flex items-center space-x-2.5 text-zinc-300">
-          <Calendar className="w-4 h-4 text-white" />
-          <span className="font-semibold text-white">Weekly Schedule Grid</span>
-          <span className="text-zinc-500 hidden sm:inline">· Click & drag to paint free blocks</span>
+      {/* How to use it, plus quick fill buttons */}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs glass-panel px-3 sm:px-4 py-3 rounded-2xl border border-zinc-800 bg-zinc-950/80">
+        <div className="flex items-start space-x-2.5 text-zinc-300">
+          <Calendar className="w-4 h-4 text-white shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            {isTouchScreen ? (
+              <>
+                <span className="font-semibold text-white">Tap</span> a box to mark it, or{' '}
+                <span className="font-semibold text-white">hold, then drag</span> to fill a block. Tap a day or time to
+                fill the whole line.
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-white">Click and drag</span> to fill a block. Click a day or time
+                to fill the whole line.
+              </>
+            )}
+          </p>
         </div>
 
         {/* Quick Paint Presets */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => applyPresetHours(9, 17)}
-            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 flex items-center space-x-1.5 transition-colors cursor-pointer text-[11px]"
-            title="Mark 9:00 AM – 5:00 PM as free across all days"
-          >
-            <Briefcase className="w-3 h-3 text-white" />
-            <span>9am–5pm</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => applyPresetHours(8, 12)}
-            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 flex items-center space-x-1.5 transition-colors cursor-pointer text-[11px]"
-            title="Mark 8:00 AM – 12:00 PM as free across all days"
-          >
-            <Sun className="w-3 h-3 text-white" />
-            <span>Mornings</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={selectAll}
-            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 flex items-center space-x-1.5 transition-colors cursor-pointer text-[11px]"
-          >
-            <CheckSquare className="w-3 h-3 text-white" />
-            <span>All</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={clearAll}
-            className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-red-400 border border-zinc-800 flex items-center space-x-1.5 transition-colors cursor-pointer text-[11px]"
-          >
-            <XSquare className="w-3 h-3" />
-            <span>Clear</span>
-          </button>
+        <div className="grid grid-cols-4 sm:flex gap-1.5 w-full sm:w-auto">
+          {[
+            { label: '9am–5pm', icon: Briefcase, onClick: () => applyPresetHours(9, 17) },
+            { label: 'Mornings', icon: Sun, onClick: () => applyPresetHours(8, 12) },
+            { label: 'All', icon: CheckSquare, onClick: selectAll },
+            { label: 'Clear', icon: XSquare, onClick: clearAll },
+          ].map(({ label, icon: Icon, onClick }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={onClick}
+              className="px-1 sm:px-2.5 py-2.5 sm:py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-[11px]"
+            >
+              <Icon className="hidden sm:block w-3 h-3" />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* University Timetable Grid Style (Course Planner layout) */}
-      <div className="overflow-x-auto pb-4 custom-scrollbar rounded-2xl border border-zinc-800 bg-black shadow-2xl">
-        <div
-          className="min-w-max w-full"
-          onTouchMove={handleTouchMove}
-          onTouchEnd={() => (isMouseDownRef.current = false)}
-        >
-          {/* Header Bar Across All Days (Matches Collegiate Schedule Banner) */}
-          <div className="flex items-stretch bg-zinc-900/90 border-b border-zinc-700/80 sticky top-0 z-20">
-            {/* Corner time header */}
-            <div className="w-16 sm:w-20 shrink-0 p-3 text-right text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-r border-zinc-800 flex items-center justify-end">
-              Time
+      {/* The timetable. On phones the columns are narrow, so a whole week fits on screen. */}
+      <div ref={paint.scrollerRef} className="overflow-x-auto custom-scrollbar rounded-2xl border border-zinc-800 bg-black shadow-2xl">
+        <div ref={paint.gridRef} className="min-w-max w-full paint-grid">
+          {/* Day names */}
+          <div className="flex items-stretch bg-zinc-900/90 border-b border-zinc-700/80">
+            <div className="w-12 sm:w-20 shrink-0 p-1 sm:p-3 text-right text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-r border-zinc-800 flex items-center justify-end">
+              <span className="hidden sm:inline">Time</span>
             </div>
 
-            {/* Day columns headers */}
-            {candidateDates.map((dateStr) => {
-              const dayName = formatDayName(dateStr);
-              const dateSub = formatDateSub(dateStr);
-
-              return (
-                <div
-                  key={dateStr}
-                  className="flex-1 min-w-[5.5rem] py-3 px-3 text-center border-r border-zinc-800 last:border-r-0 flex flex-col items-center justify-center"
-                >
-                  <span className="text-xs sm:text-sm font-bold text-white tracking-wide uppercase">
-                    {dayName}
-                  </span>
-                  <span className="text-[10px] text-zinc-400 font-mono mt-0.5">
-                    {dateSub}
-                  </span>
-                </div>
-              );
-            })}
+            {candidateDates.map((dateStr, day) => (
+              <button
+                key={dateStr}
+                type="button"
+                onClick={() => toggleLine(timeIncrements.map((_, row) => keyAt(day, row)))}
+                aria-label={`Mark all of ${formatDayName(dateStr)} ${formatDateSub(dateStr)}`}
+                className="flex-1 basis-0 min-w-[2.3rem] sm:min-w-[5.5rem] py-2.5 sm:py-3 sm:px-3 text-center border-r border-zinc-800 last:border-r-0 flex flex-col items-center justify-center hover:bg-white/5 transition-colors cursor-pointer"
+              >
+                <span className="text-[11px] sm:text-sm font-bold text-white tracking-wide uppercase">
+                  <span className="sm:hidden">{formatDayName(dateStr).slice(0, 3)}</span>
+                  <span className="hidden sm:inline">{formatDayName(dateStr)}</span>
+                </span>
+                <span className="text-[11px] sm:text-[10px] text-zinc-400 font-mono mt-0.5">
+                  <span className="sm:hidden">{Number(dateStr.slice(8, 10))}</span>
+                  <span className="hidden sm:inline">{formatDateSub(dateStr)}</span>
+                </span>
+              </button>
+            ))}
           </div>
 
-          {/* Time Rows Matrix */}
+          {/* Time rows */}
           <div className="flex flex-col">
-            {timeIncrements.map(({ hour, minute, label, isTopHour }, index) => {
-              const hourLabel = label.split(' ')[0];
-              const ampm = label.split(' ')[1] || '';
-
-              return (
-                <div
-                  key={`${hour}:${minute}`}
-                  className={`flex items-stretch ${
-                    isTopHour
-                      ? 'border-t border-zinc-800 bg-zinc-950/40'
-                      : 'border-t border-zinc-900/70 bg-black'
-                  }`}
+            {timeIncrements.map(({ hour, minute, isTopHour }, row) => (
+              <div
+                key={`${hour}:${minute}`}
+                className={`flex items-stretch ${
+                  isTopHour ? 'border-t border-zinc-800 bg-zinc-950/40' : 'border-t border-zinc-900/70 bg-black'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleLine(candidateDates.map((_, day) => keyAt(day, row)))}
+                  aria-label={`Mark ${shortTimeLabel(hour, minute, true)} on every day`}
+                  className="w-12 sm:w-20 shrink-0 pr-1.5 sm:pr-3 border-r border-zinc-800/80 flex items-center justify-end hover:bg-white/5 transition-colors cursor-pointer"
                 >
-                  {/* Left-hand Time Gutter (Hours & Sub-intervals) */}
-                  <div className="w-16 sm:w-20 shrink-0 pr-3 py-1.5 text-right border-r border-zinc-800/80 flex items-center justify-end">
-                    <span
-                      className={`font-mono text-[11px] ${
-                        isTopHour ? 'font-bold text-white' : 'font-normal text-zinc-500'
-                      }`}
+                  <span
+                    className={`font-mono text-[11px] whitespace-nowrap ${
+                      isTopHour ? 'font-bold text-white' : 'font-normal text-zinc-500'
+                    }`}
+                  >
+                    {shortTimeLabel(hour, minute)}
+                  </span>
+                </button>
+
+                {candidateDates.map((dateStr, day) => {
+                  const startIso = keyAt(day, row);
+                  const isSelected = selectedSet.has(startIso);
+
+                  return (
+                    <button
+                      key={startIso}
+                      type="button"
+                      data-slot-iso={startIso}
+                      aria-pressed={isSelected}
+                      aria-label={`${formatDayName(dateStr)} ${shortTimeLabel(hour, minute, true)}`}
+                      {...paint.cellProps(day, row)}
+                      className="group flex-1 basis-0 min-w-[2.3rem] sm:min-w-[5.5rem] h-10 sm:h-9 px-0.5 sm:px-1.5 py-0.5 border-r border-zinc-800/80 last:border-r-0 cursor-pointer flex items-center"
                     >
-                      {isTopHour ? `${hourLabel} ${ampm}` : `${minute}m`}
-                    </span>
-                  </div>
-
-                  {/* Day Slots (Course Block Card Style) */}
-                  {candidateDates.map((dateStr) => {
-                    const { startIso } = getSlotIso(dateStr, hour, minute);
-                    const isSelected = selectedSet.has(startIso);
-
-                    return (
-                      <div
-                        key={startIso}
-                        data-slot-iso={startIso}
-                        onMouseDown={() => handleSlotMouseDown(startIso)}
-                        onMouseEnter={() => handleSlotMouseEnter(startIso)}
-                        onTouchStart={() => {
-                          isMouseDownRef.current = true;
-                          dragModeRef.current = isSelected ? 'remove' : 'add';
-                          const next = new Set(selectedSet);
-                          if (dragModeRef.current === 'add') next.add(startIso);
-                          else next.delete(startIso);
-                          setSelectedSet(next);
-                          notifyChange(next);
-                        }}
-                        className={`flex-1 min-w-[5.5rem] h-8 sm:h-9 px-1.5 py-0.5 border-r border-zinc-800/80 last:border-r-0 cursor-pointer transition-colors duration-100 flex items-center ${
-                          isSelected
-                            ? 'text-white'
-                            : 'hover:bg-zinc-900/60 text-zinc-600'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <motion.div
-                            initial={{ scale: 0.95 }}
-                            animate={{ scale: 1 }}
-                            className="w-full h-full rounded-md bg-white text-black font-semibold text-[11px] flex items-center justify-center px-2"
-                          >
-                            <span className="tracking-tight">Available</span>
-                          </motion.div>
-                        ) : (
-                          <div className="w-full h-full rounded-md border border-white/[0.06] bg-white/[0.025] hover:bg-white/[0.07] hover:border-white/20 transition-colors" />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
+                      {/* pointer-events-none keeps the touch on the button. Clearing a box removes what is
+                          inside it, and a touch that started on a removed element stops reporting moves. */}
+                      {isSelected ? (
+                        <span className="pointer-events-none w-full h-full rounded-md bg-white text-black font-semibold text-[11px] flex items-center justify-center">
+                          <Check className="sm:hidden w-3.5 h-3.5" />
+                          <span className="hidden sm:inline tracking-tight">Available</span>
+                        </span>
+                      ) : (
+                        <span className="pointer-events-none block w-full h-full rounded-md border border-white/[0.08] bg-white/[0.03] group-hover:bg-white/[0.07] group-hover:border-white/20 transition-colors" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </div>
       </div>

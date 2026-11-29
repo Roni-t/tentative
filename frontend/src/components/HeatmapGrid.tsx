@@ -14,6 +14,13 @@ interface HeatmapGridProps {
   selectedSlot?: HeatmapSlot | null;
 }
 
+// "9:00 AM" becomes "9 AM" and "9:30 AM" becomes ":30", so the time column fits on a phone
+const compactTime = (label: string) => {
+  const [time, ampm = ''] = label.split(/\s+/);
+  const [hour, minute] = time.split(':');
+  return minute === '00' ? `${hour} ${ampm}` : `:${minute}`;
+};
+
 export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
   heatmap,
   candidateDates,
@@ -90,11 +97,9 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
     }
   };
 
+  // Only shows who is free. Hosts finalize with the buttons, so looking at a time never leaves the page.
   const handleCellClick = (slot: HeatmapSlot) => {
     setActiveSlot(slot);
-    if (onSelectSlot) {
-      onSelectSlot(slot);
-    }
   };
 
   return (
@@ -173,26 +178,28 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
 
       {/* Main Grid View */}
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-12 xl:grid-rows-[auto_1fr] gap-4 sm:gap-6">
           {/* Heatmap Matrix (University Timetable Schedule Layout) */}
-          <div className="xl:col-span-8 flex flex-col space-y-6">
+          <div className="xl:col-span-8 min-w-0">
             <div className="overflow-x-auto custom-scrollbar rounded-2xl border border-zinc-800 bg-black shadow-2xl">
               <div className="min-w-max w-full">
                 {/* Header Bar Across All Days (Collegiate Schedule Banner) */}
-                <div className="flex items-stretch bg-zinc-900/90 border-b border-zinc-700/80 sticky top-0 z-20">
-                  <div className="w-16 sm:w-20 shrink-0 p-3 text-right text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-r border-zinc-800 flex items-center justify-end">
-                    Time
+                <div className="flex items-stretch bg-zinc-900/90 border-b border-zinc-700/80">
+                  <div className="w-12 sm:w-20 shrink-0 p-1 sm:p-3 text-right text-[11px] font-bold text-zinc-400 uppercase tracking-wider border-r border-zinc-800 flex items-center justify-end">
+                    <span className="hidden sm:inline">Time</span>
                   </div>
                   {candidateDates.map((dStr) => (
                     <div
                       key={dStr}
-                      className="flex-1 min-w-[5.5rem] py-3 px-3 text-center border-r border-zinc-800 last:border-r-0 flex flex-col items-center justify-center"
+                      className="flex-1 basis-0 min-w-[2.3rem] sm:min-w-[5.5rem] py-2.5 sm:py-3 sm:px-1 text-center border-r border-zinc-800 last:border-r-0 flex flex-col items-center justify-center"
                     >
-                      <span className="text-xs sm:text-sm font-bold text-white tracking-wide uppercase">
-                        {formatDayName(dStr)}
+                      <span className="text-[11px] sm:text-xs font-bold text-white tracking-wide uppercase">
+                        <span className="sm:hidden">{formatDayName(dStr).slice(0, 3)}</span>
+                        <span className="hidden sm:inline">{formatDayName(dStr)}</span>
                       </span>
-                      <span className="text-[10px] text-zinc-400 font-mono mt-0.5">
-                        {formatDateSub(dStr)}
+                      <span className="text-[11px] sm:text-[10px] text-zinc-400 font-mono mt-0.5">
+                        <span className="sm:hidden">{Number(dStr.slice(8, 10))}</span>
+                        <span className="hidden sm:inline">{formatDateSub(dStr)}</span>
                       </span>
                     </div>
                   ))}
@@ -210,13 +217,14 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
                       }`}
                     >
                       {/* Left time label */}
-                      <div className="w-16 sm:w-20 shrink-0 pr-3 py-1.5 text-right border-r border-zinc-800/80 flex items-center justify-end">
+                      <div className="w-12 sm:w-20 shrink-0 pr-1.5 sm:pr-3 py-1.5 text-right border-r border-zinc-800/80 flex items-center justify-end">
                         <span
-                          className={`font-mono text-[11px] ${
+                          className={`font-mono text-[11px] whitespace-nowrap ${
                             tItem.isTopHour ? 'font-bold text-white' : 'font-normal text-zinc-500'
                           }`}
                         >
-                          {tItem.label}
+                          <span className="sm:hidden">{compactTime(tItem.label)}</span>
+                          <span className="hidden sm:inline">{tItem.label}</span>
                         </span>
                       </div>
 
@@ -228,7 +236,7 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
                           return (
                             <div
                               key={dStr}
-                              className="flex-1 min-w-[5.5rem] h-9 border-r border-zinc-800/80 last:border-r-0 opacity-0"
+                              className="flex-1 basis-0 min-w-[2.3rem] sm:min-w-[5.5rem] h-9 border-r border-zinc-800/80 last:border-r-0 opacity-0"
                             />
                           );
                         }
@@ -242,14 +250,14 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
                         return (
                           <div
                             key={slot.start_time}
-                            className="flex-1 min-w-[5.5rem] h-8 sm:h-9 px-1.5 py-0.5 border-r border-zinc-800/80 last:border-r-0 flex items-center"
+                            className="flex-1 basis-0 min-w-[2.3rem] sm:min-w-[5.5rem] h-10 sm:h-9 px-0.5 sm:px-1.5 py-0.5 border-r border-zinc-800/80 last:border-r-0 flex items-center"
                           >
                             <motion.button
                               type="button"
                               onClick={() => handleCellClick(slot)}
                               whileHover={{ scale: 1.03 }}
                               whileTap={{ scale: 0.97 }}
-                              className={`w-full h-full rounded-md flex items-center justify-between px-2 text-xs border cursor-pointer transition-all duration-100 ${
+                              className={`w-full h-full rounded-md flex items-center justify-center sm:justify-between sm:px-2 text-xs border cursor-pointer transition-all duration-100 ${
                                 style.bg
                               } ${style.border} ${style.text} ${
                                 isSelected ? 'ring-2 ring-white scale-[1.02] z-10' : ''
@@ -264,7 +272,7 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
                                 {slot.count > 0 ? `${slot.count}/${slot.total_participants}` : ''}
                               </span>
                               {slot.ratio >= 0.9 && (
-                                <span className="text-[10px] font-bold">Best</span>
+                                <span className="hidden sm:inline text-[10px] font-bold">Best</span>
                               )}
                             </motion.button>
                           </div>
@@ -290,86 +298,41 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
               </div>
             </div>
 
-            {/* University Schedule Block Cards (Matches Course Schedule Cards from Screenshot) */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  <Calendar className="w-4 h-4 text-white" />
-                  <span>Best times</span>
+            {/* On smaller screens the details panel is below the heatmap, so the tapped time is also
+                shown in this bar, which stays at the bottom of the screen */}
+            {activeSlot && (
+              <div className="xl:hidden sticky bottom-3 z-20 mt-3 rounded-2xl border border-white/20 bg-zinc-900 px-4 py-3 shadow-[0_10px_30px_rgba(0,0,0,0.85)]">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-white">
+                    {shortDateInZone(activeSlot.start_time, timezone)}, {timeInZone(activeSlot.start_time, timezone)}
+                  </span>
+                  <span className="text-xs font-mono font-bold text-white shrink-0">
+                    {activeSlot.count}/{activeSlot.total_participants} free
+                  </span>
                 </div>
-                <span className="text-xs text-zinc-500 font-mono">
-                  {heatmap.best_slots.length} top options found
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {heatmap.best_slots.slice(0, 4).map((slot, idx) => {
-                  const dayName = formatDayName(dateKeyInZone(slot.start_time, timezone));
-                  const dateSub = formatDateSub(dateKeyInZone(slot.start_time, timezone));
-                  const isSelected =
-                    activeSlot &&
-                    activeSlot.start_time === slot.start_time &&
-                    activeSlot.end_time === slot.end_time;
-
-                  return (
-                    <motion.div
-                      key={slot.start_time}
-                      whileHover={{ y: -2 }}
-                      onClick={() => handleCellClick(slot)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all duration-150 relative ${
-                        isSelected
-                          ? 'bg-zinc-900 border-white'
-                          : 'bg-zinc-950/80 hover:bg-zinc-900/90 border-zinc-800'
-                      }`}
-                      style={{ borderLeftWidth: '5px', borderLeftColor: idx === 0 ? '#FFFFFF' : '#A1A1AA' }}
+                <div className="flex items-end justify-between gap-3 mt-1">
+                  <p className="text-xs text-zinc-400 line-clamp-2">
+                    {activeSlot.available_participants.length > 0
+                      ? activeSlot.available_participants.join(', ')
+                      : 'No one marked available'}
+                  </p>
+                  {isHostOrCohost && onSelectSlot && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectSlot(activeSlot)}
+                      className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-black cursor-pointer"
                     >
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center space-x-2">
-                          <Info className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                          <span className="text-xs font-bold text-white">
-                            {idx === 0 ? 'Best time' : `Option #${idx + 1}`}
-                          </span>
-                        </div>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white text-black font-bold">
-                          {slot.count}/{slot.total_participants} Free
-                        </span>
-                      </div>
-
-                      <div className="mt-2 text-xs text-zinc-200 font-semibold">
-                        {dayName}, {dateSub}
-                      </div>
-                      <div className="text-[11px] font-mono text-zinc-400">
-                        {timeRangeInZone(slot.start_time, slot.end_time, timezone)}
-                      </div>
-
-                      <div className="mt-2.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between">
-                        <span className="text-[10px] text-zinc-500 truncate max-w-[150px]">
-                          {slot.available_participants.slice(0, 3).join(', ')}
-                          {slot.available_participants.length > 3 ? ` +${slot.available_participants.length - 3}` : ''}
-                        </span>
-                        {isHostOrCohost && onSelectSlot && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectSlot(slot);
-                            }}
-                            className="px-2.5 py-1 rounded bg-white hover:bg-zinc-200 text-black font-semibold text-[10px] transition-colors"
-                          >
-                            Finalize
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  );
-                })}
+                      Finalize
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Slot Inspector Sidebar */}
-          <div className="xl:col-span-4 flex flex-col space-y-4">
-            <div className="p-5 rounded-2xl glass-panel border border-zinc-800 bg-zinc-950/90 sticky top-24 shadow-2xl">
+          <div className="xl:col-span-4 xl:row-span-2">
+            <div className="p-5 rounded-2xl glass-panel border border-zinc-800 bg-zinc-950/90 xl:sticky xl:top-24 shadow-2xl">
               <div className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 mb-2 flex items-center space-x-1.5">
                 <Clock className="w-3.5 h-3.5 text-white" />
                 <span>Slot Overlap Inspector</span>
@@ -472,6 +435,82 @@ export const HeatmapGrid: React.FC<HeatmapGridProps> = ({
               </AnimatePresence>
             </div>
           </div>
+
+            {/* University Schedule Block Cards (Matches Course Schedule Cards from Screenshot) */}
+            <div className="xl:col-span-8 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                  <Calendar className="w-4 h-4 text-white" />
+                  <span>Best times</span>
+                </div>
+                <span className="text-xs text-zinc-500 font-mono">
+                  {heatmap.best_slots.length} top options found
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {heatmap.best_slots.slice(0, 4).map((slot, idx) => {
+                  const dayName = formatDayName(dateKeyInZone(slot.start_time, timezone));
+                  const dateSub = formatDateSub(dateKeyInZone(slot.start_time, timezone));
+                  const isSelected =
+                    activeSlot &&
+                    activeSlot.start_time === slot.start_time &&
+                    activeSlot.end_time === slot.end_time;
+
+                  return (
+                    <motion.div
+                      key={slot.start_time}
+                      whileHover={{ y: -2 }}
+                      onClick={() => handleCellClick(slot)}
+                      className={`p-3.5 rounded-xl border cursor-pointer transition-all duration-150 relative ${
+                        isSelected
+                          ? 'bg-zinc-900 border-white'
+                          : 'bg-zinc-950/80 hover:bg-zinc-900/90 border-zinc-800'
+                      }`}
+                      style={{ borderLeftWidth: '5px', borderLeftColor: idx === 0 ? '#FFFFFF' : '#A1A1AA' }}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center space-x-2">
+                          <Info className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                          <span className="text-xs font-bold text-white">
+                            {idx === 0 ? 'Best time' : `Option #${idx + 1}`}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white text-black font-bold">
+                          {slot.count}/{slot.total_participants} Free
+                        </span>
+                      </div>
+
+                      <div className="mt-2 text-xs text-zinc-200 font-semibold">
+                        {dayName}, {dateSub}
+                      </div>
+                      <div className="text-[11px] font-mono text-zinc-400">
+                        {timeRangeInZone(slot.start_time, slot.end_time, timezone)}
+                      </div>
+
+                      <div className="mt-2.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between">
+                        <span className="text-[10px] text-zinc-500 truncate max-w-[150px]">
+                          {slot.available_participants.slice(0, 3).join(', ')}
+                          {slot.available_participants.length > 3 ? ` +${slot.available_participants.length - 3}` : ''}
+                        </span>
+                        {isHostOrCohost && onSelectSlot && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectSlot(slot);
+                            }}
+                            className="px-2.5 py-1 rounded bg-white hover:bg-zinc-200 text-black font-semibold text-[10px] transition-colors"
+                          >
+                            Finalize
+                          </button>
+                        )}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </div>
         </div>
       ) : (
         /* Accessible Ranked List View */

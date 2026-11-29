@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Share } from 'lucide-react';
+import { Check, Copy, QrCode, Share } from 'lucide-react';
 import { api } from '../api/client';
 import { Event, Invitee, RsvpStatus } from '../types';
 import { useToast } from '../context/ToastContext';
+import { QrLink, QrModal } from './QrModal';
 import { shortDateInZone, timeInZone, zoneName } from '../utils/zoned';
 
 interface InviteeListProps {
@@ -32,6 +33,7 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const copiedTimer = useRef<number>();
   const canShare = typeof navigator !== 'undefined' && !!navigator.share;
+  const [qr, setQr] = useState<QrLink | null>(null);
   // Once a time is set the list switches to RSVPs, and share/copy hand out RSVP links instead
   const rsvpMode = event.status === 'finalized' && !!event.finalized_start_time;
   const linkFor = (invitee: Invitee) => (rsvpMode ? invitee.rsvp_link : invitee.link);
@@ -89,6 +91,27 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
     }
   };
 
+  const showGroupQr = async () => {
+    try {
+      const { token } = await api.getGroupLink(event.id);
+      setQr({
+        title: 'Group QR code',
+        note: `Anyone who scans this can add their times for ${event.title}.`,
+        link: `${window.location.origin}/share/${token}/respond`,
+      });
+    } catch (err: any) {
+      showToast(err.message || 'Could not make the QR code', 'error');
+    }
+  };
+
+  const showInviteeQr = (invitee: Invitee) => {
+    setQr({
+      title: `QR code for ${invitee.name}`,
+      note: `Only for ${invitee.name}. Whoever scans it answers as ${invitee.name}.`,
+      link: linkFor(invitee),
+    });
+  };
+
   // Copy is the link only; the message is for the share sheet
   const copyLink = async (invitee: Invitee) => {
     if (!(await copy(linkFor(invitee)))) return;
@@ -136,12 +159,21 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
             Phone numbers are never shown here.
           </p>
         </div>
-        <button
-          onClick={copyGroupLink}
-          className="px-3 py-1.5 rounded-lg text-xs border border-white/15 text-zinc-200 hover:bg-white/10 transition-colors cursor-pointer"
-        >
-          Copy group link
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={copyGroupLink}
+            className="px-3 py-1.5 rounded-lg text-xs border border-white/15 text-zinc-200 hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            Copy group link
+          </button>
+          <button
+            onClick={showGroupQr}
+            className="px-3 py-1.5 rounded-lg text-xs border border-white/15 text-zinc-200 hover:bg-white/10 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            Group QR code
+          </button>
+        </div>
       </div>
 
       <form onSubmit={handleAdd} className="flex gap-2">
@@ -226,6 +258,14 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
                             <Copy className="w-3.5 h-3.5" />
                           )}
                         </button>
+                        <button
+                          onClick={() => showInviteeQr(invitee)}
+                          aria-label={`Show a QR code of ${invitee.name}'s ${rsvpMode ? 'RSVP ' : ''}link`}
+                          title="QR code"
+                          className={iconButton}
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     )}
                   </td>
@@ -235,6 +275,7 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
           </table>
         </div>
       )}
+      <QrModal qr={qr} onClose={() => setQr(null)} />
     </section>
   );
 };

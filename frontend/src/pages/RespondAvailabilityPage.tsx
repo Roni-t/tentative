@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { AvailabilityGrid } from '../components/AvailabilityGrid';
 import { TextOptIn } from '../components/TextOptIn';
+import { ShareLinkQrButton } from '../components/ShareLinkQrButton';
 import { LegalNote, TermsLink } from '../components/LegalLinks';
 import { Calendar, User as UserIcon, Check, ArrowRight, Sparkles, MapPin, Clock } from 'lucide-react';
 
@@ -103,7 +104,7 @@ export const RespondAvailabilityPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-4 sm:space-y-8">
       {/* Event Header */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-zinc-800 space-y-3">
         <div className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
@@ -126,7 +127,7 @@ export const RespondAvailabilityPage: React.FC = () => {
       </div>
 
       {/* Participant Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
         <div className="glass-panel p-6 rounded-3xl border border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="w-full sm:max-w-xs space-y-1">
             <label className="block text-xs font-semibold text-zinc-300">
@@ -152,6 +153,7 @@ export const RespondAvailabilityPage: React.FC = () => {
           </div>
 
           <div className="flex items-center space-x-3 w-full sm:w-auto justify-end">
+            {token && <ShareLinkQrButton shareToken={token} eventTitle={event.title} className="px-4 py-2.5 rounded-full text-xs font-semibold text-zinc-300 hover:text-white glass-card flex items-center gap-1.5 cursor-pointer" />}
             <Link
               to={token ? `/share/${token}/heatmap` : `/events/${event.id}/heatmap`}
               className="px-4 py-2.5 rounded-full text-xs font-semibold text-zinc-300 hover:text-white glass-card"
@@ -161,7 +163,7 @@ export const RespondAvailabilityPage: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-2.5 rounded-full text-xs font-bold bg-white text-black hover:bg-zinc-200 flex items-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
+              className="hidden sm:flex px-6 py-2.5 rounded-full text-xs font-bold bg-white text-black hover:bg-zinc-200 items-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
             >
               <Check className="w-4 h-4 text-black" />
               <span>{submitting ? 'Saving...' : 'Save Availability'}</span>
@@ -170,7 +172,7 @@ export const RespondAvailabilityPage: React.FC = () => {
         </div>
 
         {/* Availability Painter Grid */}
-        <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-zinc-800">
+        <div className="glass-panel p-2.5 sm:p-8 rounded-3xl border border-zinc-800">
           <AvailabilityGrid
             candidateDates={event.candidate_dates}
             dailyStartTime={event.daily_start_time}
@@ -182,12 +184,12 @@ export const RespondAvailabilityPage: React.FC = () => {
           />
         </div>
 
-        {/* Bottom Save Action */}
-        <div className="flex justify-end">
+        {/* Bottom Save Action. On phones it stays on screen while scrolling the grid. */}
+        <div className="flex justify-end max-sm:sticky max-sm:bottom-3 max-sm:z-20">
           <button
             type="submit"
             disabled={submitting}
-            className="px-8 py-3.5 rounded-full text-sm font-bold bg-white text-black hover:bg-zinc-200 flex items-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
+            className="max-sm:w-full max-sm:shadow-[0_10px_30px_rgba(0,0,0,0.85)] px-8 py-3.5 rounded-full text-sm font-bold bg-white text-black hover:bg-zinc-200 flex items-center justify-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
           >
             <span>{submitting ? 'Saving...' : 'Confirm & Save Availability'}</span>
             <ArrowRight className="w-4 h-4 text-black" />
