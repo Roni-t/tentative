@@ -84,3 +84,13 @@ Event dates and the daily window (for example 12:00 to 17:00) are wall-clock tim
 - **Review:** a summary of every answer with an Edit link that jumps back to that screen.
 - **Phones:** inputs are 16px below 640px wide so iOS does not zoom in when one is focused, and the buttons are large enough to tap.
 - **Draft saving:** the survey saves your answers and current step in the browser tab (`utils/createDraft.ts`) as you type. If you refresh, or press Create while signed out, you are sent to sign in and then straight back to the survey with everything filled in. The draft is cleared when the event is created, and it is not saved until a title, description or location has been typed.
+
+## Phone grids and QR codes
+
+- **Tapping bug:** on phones a tap often seemed to do nothing, because each box listened for both touch and mouse events. One tap marked the box and then unmarked it. The grid now handles each tap once (`utils/usePaintGrid.ts`).
+- **Painting on a phone:** tap to toggle a box. Swiping scrolls the page without marking anything. Press and hold for a moment, then drag, to fill a block (or clear it, if you start on a filled box). The page scrolls by itself when the finger nears an edge.
+- **Two versions:** with a mouse, the original desktop grid is used (`components/availability/DesktopScheduleGrid.tsx`): click and drag paints each box the pointer passes over. Touch screens get the grid described here (`TouchScheduleGrid.tsx`). The choice is based on the main pointer, not the window width, and the quick fill buttons and saving are shared.
+- **Shortcuts (touch screens):** tapping a day name fills that day, and tapping a time fills that time on every day. Tapping again clears it.
+- **Fits a phone:** the phone grid and the results heatmap show a full week without sideways scrolling, with short labels ("MON 14", "9 AM", ":30"). The save button stays at the bottom of the screen while scrolling.
+- **Results heatmap:** a bar at the bottom of smaller screens shows who is free at the tapped time. Tapping a box no longer jumps to the finalize page for hosts; the Finalize buttons do that.
+- **QR codes:** share link pages have a QR code button for the group link. Hosts also get "Group QR code" and a QR button for each invitee's own link. The codes are drawn in the browser (`qrcode.react`), so links are not sent to another service. A `localhost` link shows a note, since other phones cannot open it.

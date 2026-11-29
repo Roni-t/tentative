@@ -191,3 +191,11 @@ h2 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The availability grid: holding a finger on it should paint, not select text or open a menu */
+.paint-grid {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
