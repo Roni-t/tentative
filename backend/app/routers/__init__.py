@@ -7,6 +7,7 @@ from app.routers.admin import router as admin_router
 from app.routers.bug_reports import router as bug_reports_router
 from app.routers.invitees import router as invitees_router
 from app.routers.groups import router as groups_router
+from app.routers.aaron_router import router as aaron_router
 
 __all__ = [
     "auth_router",
@@ -18,4 +19,5 @@ __all__ = [
     "bug_reports_router",
     "invitees_router",
     "groups_router",
+    "aaron_router",
 ]
