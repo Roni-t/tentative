@@ -16,7 +16,7 @@ from app.core.security import generate_secure_token
 from app.core.timefmt import format_local, is_valid_timezone, to_utc
 from app.models.availability import Availability
 from app.models.event import Event
-from app.models.invitee import Invitee, SmsOptOut
+from app.models.invitee import Invitee, RemovedInviteLink, SmsOptOut
 from app.models.notification import Notification
 from app.models.user import User
 from app.services.auth_service import auth_service
@@ -36,6 +36,32 @@ class InviteeService:
         if not event_service.is_host_or_cohost(event, user, db):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the host or a co-host can do this.")
         return event
+
+    def remove_invitee(self, event_id: int, invitee_id: int, user: User, db: Session) -> None:
+        """Host removes someone from the list (DEV-176), before or after the time is set.
+
+        Their availability and RSVP go with them, and their personal link stops working: the token is
+        recorded so it can't add them back as a "joined via link" guest.
+        """
+        event = self._require_host(event_id, user, db)
+        invitee = db.query(Invitee).filter(Invitee.id == invitee_id, Invitee.event_id == event.id).first()
+        if not invitee:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitee not found.")
+        db.query(Availability).filter(
+            Availability.event_id == event.id, Availability.edit_token == invitee.response_token
+        ).delete(synchronize_session=False)
+        if not db.query(RemovedInviteLink).filter(RemovedInviteLink.token == invitee.response_token).first():
+            db.add(RemovedInviteLink(event_id=event.id, token=invitee.response_token,
+                                     removed_at=datetime.now(timezone.utc)))
+        name = invitee.name
+        db.delete(invitee)
+        db.commit()
+        from app.services.heatmap_service import heatmap_service
+        heatmap_service.invalidate_cache(event.id)
+        event_service.log_change(event.id, user.id, "invitee_removed", f"{name} was removed from the invitee list.", db)
+
+    def is_removed_link(self, token: Optional[str], db: Session) -> bool:
+        return bool(token) and db.query(RemovedInviteLink).filter(RemovedInviteLink.token == token).first() is not None
 
     def respond_link(self, event: Event, invitee: Invitee) -> str:
         return f"{settings.PUBLIC_APP_URL}/events/{event.id}/respond?invite={invitee.response_token}"

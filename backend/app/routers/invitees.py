@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.core.rate_limiter import rate_limit
@@ -36,6 +36,14 @@ def add_invitee(event_id: int, payload: InviteeCreatePayload, current_user: User
 def list_invitees(event_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Host view of the invitee list. Shows who responded and who can be texted, never phone numbers."""
     return invitee_service.list_invitees(event_id, current_user, db)
+
+
+@router.delete("/api/events/{event_id}/invitees/{invitee_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_invitee(event_id: int, invitee_id: int, current_user: User = Depends(get_current_user),
+                   db: Session = Depends(get_db)):
+    """Host removes an invitee (DEV-176). Their response is deleted and their personal link stops working."""
+    invitee_service.remove_invitee(event_id, invitee_id, current_user, db)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/api/events/{event_id}/guests", response_model=List[GuestOut])
