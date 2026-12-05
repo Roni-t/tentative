@@ -67,6 +67,7 @@ class EventOut(BaseModel):
     co_hosts: List[str] = []
     deadline_display: Optional[str] = None  # deadline in the event's timezone, e.g. "Wed, Nov 25, 5:00 PM CST"
     ready_to_finalize: bool = False  # every invitee has responded (FR-20)
+    is_invitee: bool = False  # the viewer's account is on this event's invitee list (DEV-175)
 
     class Config:
         from_attributes = True

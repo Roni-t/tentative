@@ -8,6 +8,7 @@ import { formatDateTimeLong } from '../utils/format';
 import { Modal } from '../components/Modal';
 import { ChangeHistoryModal } from '../components/ChangeHistoryModal';
 import { InviteeList } from '../components/InviteeList';
+import { GuestList } from '../components/GuestList';
 import { HostUpdateModal } from '../components/HostUpdateModal';
 import {
   Calendar,
@@ -58,8 +59,9 @@ export const EventDetailsPage: React.FC = () => {
       setEvent(data);
       if (data.status === 'finalized') {
         api.getGoogleCalendarUrl(id).then((res) => setGoogleCalendarUrl(res.url)).catch(() => {});
-        api.getMyRsvp(id).then((res) => setMyRsvpToken(res.token)).catch(() => setMyRsvpToken(null));
       }
+      // The viewer's own invitee token: used for their RSVP link and to add availability as themselves
+      api.getMyRsvp(id).then((res) => setMyRsvpToken(res.token)).catch(() => setMyRsvpToken(null));
     } catch (err: any) {
       showToast(err.message || 'Error loading event', 'error');
     } finally {
@@ -143,6 +145,7 @@ export const EventDetailsPage: React.FC = () => {
   const isHost = event.is_host;
   const isCohost = event.is_cohost;
   const canManage = isHost || isCohost;
+  const isInvitee = !!event.is_invitee;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -301,7 +304,8 @@ export const EventDetailsPage: React.FC = () => {
       )}
 
       {/* Primary Action Matrix Navigation */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      {/* Hosts see three cards; invitees and everyone else see two, without "Repeat this event" (DEV-175) */}
+      <div className={`grid grid-cols-1 gap-6 ${canManage ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {/* Heatmap Card */}
         <Link
           to={`/events/${event.id}/heatmap`}
@@ -327,7 +331,7 @@ export const EventDetailsPage: React.FC = () => {
         {/* Before a time is set: add availability. After: RSVP (DEV-172) */}
         {event.status !== 'finalized' ? (
           <Link
-            to={`/events/${event.id}/respond`}
+            to={myRsvpToken ? `/events/${event.id}/respond?invite=${myRsvpToken}` : `/events/${event.id}/respond`}
             className="glass-panel p-6 rounded-3xl border border-white/10 hover:border-cosmic-cyan/50 transition-all flex flex-col justify-between group"
           >
             <div className="space-y-3">
@@ -394,7 +398,8 @@ export const EventDetailsPage: React.FC = () => {
           </div>
         )}
 
-        {/* Recurrence */}
+        {/* Recurrence (hosts only) */}
+        {canManage && (
         <Link
           to={`/events/${event.id}/recurrence`}
           className="glass-panel p-6 rounded-3xl border border-white/10 hover:border-white/30 transition-all flex flex-col justify-between group"
@@ -412,15 +417,17 @@ export const EventDetailsPage: React.FC = () => {
           </div>
           <div className="mt-4 pt-3 border-t border-white/5 text-xs text-slate-300 font-semibold flex items-center space-x-1">
             <span>Set up repeats</span>
-            
           </div>
         </Link>
+        )}
       </div>
 
       {/* Before a time is set it tracks responses; after, it tracks RSVPs (DEV-169). Hidden for canceled events. */}
       {canManage && event.status !== 'canceled' && (
         <InviteeList event={event} />
       )}
+      {/* Invitees see the same list read-only: names and status, no links or share buttons (DEV-175) */}
+      {!canManage && isInvitee && event.status !== 'canceled' && <GuestList event={event} />}
 
       {/* Modals */}
       <HostUpdateModal event={event} isOpen={isUpdateModalOpen} onClose={() => setIsUpdateModalOpen(false)} />

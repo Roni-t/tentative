@@ -21,6 +21,15 @@ class InviteeOut(BaseModel):
     rsvp_link: str
 
 
+class GuestOut(BaseModel):
+    """The invitee list as invitees see it (DEV-175): names and status only, no links, tokens or text settings."""
+    id: int
+    name: str
+    responded: bool
+    joined_via_link: bool = False
+    rsvp_status: Optional[str] = None
+
+
 class InviteePhonePayload(BaseModel):
     phone: str = Field(..., max_length=64)
 

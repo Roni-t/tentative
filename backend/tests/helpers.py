@@ -1,4 +1,19 @@
 """Helpers for tests that need a logged-in host, events, and invitees."""
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+# A candidate date two weeks out, so a time finalized on it is still in the future whenever the suite runs.
+# RSVPs close once the event starts, so tests that RSVP must not finalize on a fixed date that has passed.
+FUTURE_DATE = (datetime.now(ZoneInfo("America/Chicago")).date() + timedelta(days=14)).isoformat()
+
+
+def future_slot(hour: int = 19, hours: int = 2):
+    """(start, end) in UTC ISO for FUTURE_DATE at `hour` Chicago time, inside create_event's 17:00-22:00 window."""
+    local = datetime.combine(date.fromisoformat(FUTURE_DATE), datetime.min.time(), ZoneInfo("America/Chicago"))
+    start = (local + timedelta(hours=hour)).astimezone(timezone.utc)
+    end = start + timedelta(hours=hours)
+    return start.strftime("%Y-%m-%dT%H:%M:%SZ"), end.strftime("%Y-%m-%dT%H:%M:%SZ")
+
 
 
 def register_user(client, phone: str = "+19725550142", name: str = "Test Host") -> dict:
@@ -30,7 +45,7 @@ def create_event(client, headers: dict, **overrides) -> dict:
         "title": "Team Dinner",
         "location": "ECSS 2.410",
         "timezone": "America/Chicago",
-        "candidate_dates": ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"],
+        "candidate_dates": ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", FUTURE_DATE],
         "daily_start_time": "17:00",
         "daily_end_time": "22:00",
         "slot_duration_minutes": 60,

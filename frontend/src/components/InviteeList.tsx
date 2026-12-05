@@ -11,13 +11,13 @@ interface InviteeListProps {
 }
 
 // Status pills are outlines: colored border and text, no fill
-const pill = 'inline-flex items-center whitespace-nowrap rounded-full border px-2.5 max-sm:px-2 py-0.5 text-[11px] font-medium';
-const RESPONSE_PILL = {
+export const pill = 'inline-flex items-center whitespace-nowrap rounded-full border px-2.5 max-sm:px-2 py-0.5 text-[11px] font-medium';
+export const RESPONSE_PILL = {
   responded: `${pill} border-emerald-400/60 text-emerald-300`,
   waiting: `${pill} border-zinc-600 text-zinc-400`,
 };
 // After the host picks a time the column shows RSVPs: going green, maybe white, not going red, no answer gray
-const RSVP_PILL: Record<RsvpStatus, { label: string; className: string }> = {
+export const RSVP_PILL: Record<RsvpStatus, { label: string; className: string }> = {
   going: { label: 'Going', className: `${pill} border-emerald-400/60 text-emerald-300` },
   maybe: { label: 'Maybe', className: `${pill} border-white/60 text-white` },
   not_going: { label: 'Not going', className: `${pill} border-red-400/60 text-red-300` },

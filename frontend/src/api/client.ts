@@ -1,4 +1,4 @@
-import type { AuthResponse, CodeSentResponse, DevSmsNotice, HostUpdateResult, Invitee, RsvpPage, RsvpStatus, User } from '../types';
+import type { AuthResponse, CodeSentResponse, DevSmsNotice, Guest, HostUpdateResult, Invitee, RsvpPage, RsvpStatus, User } from '../types';
 
 const API_BASE = '/api';
 
@@ -203,6 +203,16 @@ class ApiClient {
     return this.request<{ token: string | null }>(
       `/events/${eventId}/my-rsvp${token ? `?token=${encodeURIComponent(token)}` : ''}`
     );
+  }
+
+  // Events the current user is invited to (DEV-175)
+  async listAttendingEvents() {
+    return this.request<any[]>('/events/attending');
+  }
+
+  // The invitee list as invitees see it: names and status only (DEV-175)
+  async listGuests(eventId: number | string) {
+    return this.request<Guest[]>(`/events/${eventId}/guests`);
   }
 
   // Invitees

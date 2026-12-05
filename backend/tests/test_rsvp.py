@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.models.event import Event
-from tests.helpers import add_invitee, create_event, register_user
+from tests.helpers import add_invitee, create_event, future_slot, register_user
 
-START, END = "2026-12-02T23:00:00Z", "2026-12-03T00:00:00Z"  # 5 PM Chicago on a candidate date
+START, END = future_slot(hour=17, hours=1)  # 5 PM Chicago on a candidate date two weeks out
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def test_rsvp_page_shows_the_event_and_the_invitee(client, host, event):
     client.cookies.clear()
     page = client.get(f"/api/rsvp/{token}").json()
     assert page["name"] == "Sam" and page["title"] == event["title"]
-    assert page["finalized_start_time"].startswith("2026-12-02T23:00")
+    assert page["finalized_start_time"].startswith(START[:16])
     assert page["open"] is True and page["rsvp_status"] is None
 
 

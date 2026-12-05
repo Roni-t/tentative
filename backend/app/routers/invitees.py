@@ -6,6 +6,7 @@ from app.core.rate_limiter import rate_limit
 from app.database import get_db
 from app.models.user import User
 from app.schemas.invitee import (
+    GuestOut,
     HostUpdateOut,
     HostUpdatePayload,
     InviteeCreatePayload,
@@ -35,6 +36,12 @@ def add_invitee(event_id: int, payload: InviteeCreatePayload, current_user: User
 def list_invitees(event_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Host view of the invitee list. Shows who responded and who can be texted, never phone numbers."""
     return invitee_service.list_invitees(event_id, current_user, db)
+
+
+@router.get("/api/events/{event_id}/guests", response_model=List[GuestOut])
+def list_guests(event_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The invitee list for hosts and invitees: names and response or RSVP status, no links (DEV-175)."""
+    return invitee_service.list_guests(event_id, current_user, db)
 
 
 @router.post("/api/events/{event_id}/invitees/{invitee_id}/new-link", response_model=InviteeOut)
