@@ -7,9 +7,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.models.shareable_url import ShareableURL
-from tests.helpers import add_invitee, create_event, login_user, register_user
+from tests.helpers import add_invitee, create_event, future_slot, login_user, register_user
 
-START, END = "2026-12-02T23:00:00Z", "2026-12-03T00:00:00Z"
+START, END = future_slot(hour=17, hours=1)
 
 
 def naive(dt):

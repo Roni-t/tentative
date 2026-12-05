@@ -11,7 +11,7 @@ from app.database import Base
 from app.models.invitee import Invitee
 from app.models.user import User
 from app.services.auth_service import auth_service
-from tests.helpers import add_invitee, create_event, register_user, submit_availability
+from tests.helpers import add_invitee, create_event, future_slot, register_user, submit_availability
 
 SLOT = [{"start_time": "2026-12-05T01:00:00Z", "end_time": "2026-12-05T03:00:00Z"}]
 
@@ -145,8 +145,8 @@ def host_with_activity(client):
     for inv in invitees:  # every invitee responds -> host gets the "ready to finalize" text
         submit_availability(client, event["id"], inv["name"], SLOT, token=inv["response_token"])
     client.post(f"/api/events/{event['id']}/updates", json={"message": "Bring snacks"}, headers=host)
-    client.post(f"/api/events/{event['id']}/finalize",
-                json={"start_time": SLOT[0]["start_time"], "end_time": SLOT[0]["end_time"]}, headers=host)
+    start, end = future_slot()  # a future time, so invitees can still RSVP afterwards
+    client.post(f"/api/events/{event['id']}/finalize", json={"start_time": start, "end_time": end}, headers=host)
     return [p for p, _ in fixture_users] + invitee_phones
 
 

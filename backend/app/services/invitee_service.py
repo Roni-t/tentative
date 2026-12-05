@@ -100,6 +100,30 @@ class InviteeService:
         rows = db.query(Invitee).filter(Invitee.event_id == event_id).order_by(Invitee.created_at, Invitee.id).all()
         return [self.to_out(event, inv, db) for inv in rows]
 
+    # ------------------------------------------------------------ DEV-175: invitees' own view
+
+    def invitee_for_user(self, event_id: int, user: Optional[User], db: Session) -> Optional[Invitee]:
+        """The viewer's entry on this event's invitee list, matched by their account's phone number."""
+        if not user:
+            return None
+        return db.query(Invitee).filter(Invitee.event_id == event_id, Invitee.phone_hash == user.phone_hash).first()
+
+    def attending_events(self, user: User, db: Session) -> List[Event]:
+        """Events the user is invited to, leaving out ones they host or co-host."""
+        event_ids = [i.event_id for i in db.query(Invitee).filter(Invitee.phone_hash == user.phone_hash).all()]
+        events = db.query(Event).filter(Event.id.in_(event_ids)).order_by(Event.created_at.desc()).all()
+        return [e for e in events if not event_service.is_host_or_cohost(e, user, db)]
+
+    def list_guests(self, event_id: int, user: User, db: Session) -> List[Dict]:
+        event = db.query(Event).filter(Event.id == event_id).first()
+        if not event:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+        if not (event_service.is_host_or_cohost(event, user, db) or self.invitee_for_user(event_id, user, db)):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only people on this event can see who's invited.")
+        rows = db.query(Invitee).filter(Invitee.event_id == event_id).order_by(Invitee.created_at, Invitee.id).all()
+        return [{"id": i.id, "name": i.name, "responded": i.responded_at is not None,
+                 "joined_via_link": i.joined_via_link, "rsvp_status": i.rsvp_status} for i in rows]
+
     def to_out(self, event: Event, inv: Invitee, db: Session) -> Dict:
         # Phone numbers are never returned, only whether we can text this person
         opted_out = bool(inv.phone_hash) and self.is_opted_out(inv.phone_hash, db)
@@ -222,6 +246,14 @@ class InviteeService:
                 invitee.phone_encrypted = user.phone_number_encrypted
                 invitee.phone_hash = user.phone_hash
             db.add(invitee)
+        elif user and not is_host and not invitee.phone_hash and not self.invitee_for_user(event.id, user, db):
+            # A logged-in person answering on their personal link: link the entry to their account so the
+            # event shows under "Attending" (DEV-175). Skipped if they already have their own entry here.
+            invitee.phone_encrypted = user.phone_number_encrypted
+            invitee.phone_hash = user.phone_hash
+            db.commit()
+            if invitee.responded_at is not None:
+                return
         elif invitee.responded_at is not None:
             if user and not is_host and invitee.joined_via_link and not invitee.phone_hash:
                 # They answered as a guest and have since logged in, so the response is theirs

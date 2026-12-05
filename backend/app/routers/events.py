@@ -82,6 +82,7 @@ def _format_event_out(event: Event, current_user: Optional[User], db: Session) -
         respondents_count=unique_respondents,
         co_hosts=cohost_names,
         ready_to_finalize=event.status == "collecting" and invitee_service.all_responded(event, db),
+        is_invitee=not (is_host or is_cohost) and invitee_service.invitee_for_user(event.id, current_user, db) is not None,
     )
 
 
@@ -108,6 +109,15 @@ def list_my_events(
     ).order_by(Event.created_at.desc()).all()
 
     return [_format_event_out(e, current_user, db) for e in events]
+
+
+@router.get("/attending", response_model=List[EventOut])
+def list_attending_events(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Events the current user is invited to (DEV-175). Declared before /{event_id} so it isn't read as an id."""
+    return [_format_event_out(e, current_user, db) for e in invitee_service.attending_events(current_user, db)]
 
 
 @router.get("/{event_id}", response_model=EventOut)
