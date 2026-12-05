@@ -78,6 +78,11 @@ class ApiClient {
       throw err;
     }
 
+    // 204 No Content (e.g. removing an invitee) has no body to read
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
     // Check if response is empty or blob/text
     const contentType = res.headers.get('content-type');
     if (contentType && contentType.includes('application/json')) {
@@ -225,6 +230,11 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ name }),
     });
+  }
+
+  // Host removes an invitee: their response is deleted and their personal link stops working (DEV-176)
+  async removeInvitee(eventId: number | string, inviteeId: number) {
+    return this.request<void>(`/events/${eventId}/invitees/${inviteeId}`, { method: 'DELETE' });
   }
 
   async newInviteeLink(eventId: number | string, inviteeId: number) {

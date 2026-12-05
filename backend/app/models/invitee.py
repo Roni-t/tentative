@@ -29,6 +29,17 @@ class Invitee(Base):
     event = relationship("Event")
 
 
+class RemovedInviteLink(Base):
+    # Personal link tokens of invitees the host removed (DEV-176). Kept so the old link can't add the
+    # person back as a "joined via link" guest. A new table, so existing databases need no reset.
+    __tablename__ = "removed_invite_links"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
+    token = Column(String(64), unique=True, index=True, nullable=False)
+    removed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
 class SmsOptOut(Base):
     # Phone numbers that replied STOP, stored as hashes only
     __tablename__ = "sms_opt_outs"

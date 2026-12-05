@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, QrCode, Share } from 'lucide-react';
+import { Check, Copy, QrCode, Share, UserMinus } from 'lucide-react';
 import { api } from '../api/client';
 import { Event, Invitee, RsvpStatus } from '../types';
 import { useToast } from '../context/ToastContext';
 import { QrLink, QrModal } from './QrModal';
+import { Modal } from './Modal';
 import { shortDateInZone, timeInZone, zoneName } from '../utils/zoned';
 
 interface InviteeListProps {
@@ -31,6 +32,9 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
   const [invitees, setInvitees] = useState<Invitee[]>([]);
   const [name, setName] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  // Who the host asked to remove, waiting on the confirm dialog (DEV-176)
+  const [removing, setRemoving] = useState<Invitee | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
   const copiedTimer = useRef<number>();
   const canShare = typeof navigator !== 'undefined' && !!navigator.share;
   const [qr, setQr] = useState<QrLink | null>(null);
@@ -125,6 +129,21 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
       await navigator.share({ text: inviteMessage(invitee) });
     } catch {
       // The person closed the share sheet, nothing to do
+    }
+  };
+
+  const confirmRemove = async () => {
+    if (!removing) return;
+    setRemoveBusy(true);
+    try {
+      await api.removeInvitee(event.id, removing.id);
+      showToast(`${removing.name} was removed. Their link no longer works.`, 'success');
+      setRemoving(null);
+      load();
+    } catch (err: any) {
+      showToast(err.message || 'Could not remove this invitee', 'error');
+    } finally {
+      setRemoveBusy(false);
     }
   };
 
@@ -234,8 +253,10 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
                     {textStatus(invitee)}
                   </td>
                   <td className="py-3 px-2 max-sm:px-1.5">
+                    {/* Phones: a 2x2 grid so four buttons don't make the row very tall */}
+                    <div className="flex items-end justify-end gap-1.5 max-sm:grid max-sm:grid-cols-2 max-sm:justify-items-end">
                     {(rsvpMode || !invitee.joined_via_link) && (
-                      <div className="flex max-sm:flex-col items-end justify-end gap-1.5">
+                      <>
                         {canShare && (
                           <button
                             onClick={() => share(invitee)}
@@ -266,8 +287,17 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
                         >
                           <QrCode className="w-3.5 h-3.5" />
                         </button>
-                      </div>
+                      </>
                     )}
+                      <button
+                        onClick={() => setRemoving(invitee)}
+                        aria-label={`Remove ${invitee.name}`}
+                        title="Remove"
+                        className={`${iconButton} hover:!text-red-300 hover:!border-red-400/50 hover:!bg-red-500/10`}
+                      >
+                        <UserMinus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -276,6 +306,31 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
         </div>
       )}
       <QrModal qr={qr} onClose={() => setQr(null)} />
+      <Modal isOpen={removing !== null} onClose={() => setRemoving(null)} title={`Remove ${removing?.name ?? ''}?`}>
+        <div className="space-y-4">
+          <p className="text-xs text-zinc-300">
+            {removing?.name} will be taken off the invitee list. Their {rsvpMode ? 'availability and RSVP are' : 'availability is'}{' '}
+            deleted, and their personal link stops working.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRemoving(null)}
+              className="px-4 py-2 rounded-xl text-xs text-zinc-300 hover:bg-white/5 border border-white/10 cursor-pointer"
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              onClick={confirmRemove}
+              disabled={removeBusy}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 cursor-pointer"
+            >
+              {removeBusy ? 'Removing...' : 'Remove'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </section>
   );
 };
