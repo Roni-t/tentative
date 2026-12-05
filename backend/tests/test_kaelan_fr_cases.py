@@ -10,7 +10,8 @@
 Linear is the source of truth for these (the design doc's waitlist, CSV export and link rotation were removed).
 Dates are relative to "now" so the suite keeps passing after the semester.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -27,7 +28,12 @@ INVITEES = [  # (name, phone, timezone): each verifies their number for texts
     ("Invitee2", "+14695550102", "America/Chicago"),
     ("Invitee3", "+13105550103", "America/Los_Angeles"),
 ]
-FINAL_START, FINAL_END = "2026-12-05T01:00:00Z", "2026-12-05T03:00:00Z"  # Fri, Dec 4, 7-9 PM CST
+# The final time is 7-9 PM Chicago, two weeks from today, so RSVPs are still open whenever the suite runs
+FUTURE_DATE = (datetime.now(ZoneInfo("America/Chicago")).date() + timedelta(days=14)).isoformat()
+_local_start = datetime.combine(date.fromisoformat(FUTURE_DATE), datetime.min.time(), ZoneInfo("America/Chicago")) \
+    + timedelta(hours=19)
+FINAL_START = _local_start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+FINAL_END = (_local_start + timedelta(hours=2)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def utc(value: str) -> datetime:
@@ -49,7 +55,7 @@ def host(client):
 
 def team_dinner(client, host, invitees=INVITEES, **event_fields):
     """Team Dinner (Chicago time) with the given invitees, each with a verified phone number."""
-    event = create_event(client, host, title="Team Dinner", **event_fields)
+    event = create_event(client, host, title="Team Dinner", candidate_dates=[FUTURE_DATE], **event_fields)
     people = [add_invitee(client, host, event["id"], name, phone, tz) for name, phone, tz in invitees]
     client.cookies.clear()
     return event, people
