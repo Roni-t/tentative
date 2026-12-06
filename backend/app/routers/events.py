@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from app.adapters.calendar_export import google_calendar_url, make_ics
 from app.core.dependencies import get_current_user, get_current_user_optional
@@ -29,7 +29,8 @@ def as_utc(dt):
     return to_utc(dt) if dt else None
 
 
-def _format_event_out(event: Event, current_user: Optional[User], db: Session) -> EventOut:
+def _format_event_out(event: Event, current_user: Optional[User], db: Session,
+                      invite_token: Optional[str] = None) -> EventOut:
     active_url = db.query(ShareableURL).filter(
         ShareableURL.event_id == event.id,
         ShareableURL.is_active == True
@@ -82,7 +83,8 @@ def _format_event_out(event: Event, current_user: Optional[User], db: Session) -
         respondents_count=unique_respondents,
         co_hosts=cohost_names,
         ready_to_finalize=event.status == "collecting" and invitee_service.all_responded(event, db),
-        is_invitee=not (is_host or is_cohost) and invitee_service.invitee_for_user(event.id, current_user, db) is not None,
+        is_invitee=not (is_host or is_cohost)
+        and invitee_service.viewer_invitee(event.id, invite_token, current_user, db) is not None,
     )
 
 
@@ -123,12 +125,14 @@ def list_attending_events(
 @router.get("/{event_id}", response_model=EventOut)
 def get_event_by_id(
     event_id: int,
+    token: Optional[str] = Query(None, max_length=64),
     current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db)
 ):
-    """Get single event details."""
+    """Get single event details. `token` is the viewer's saved invitee token, so invitees without an account
+    still get the invitee view."""
     event = event_service.get_event(event_id, current_user, db)
-    return _format_event_out(event, current_user, db)
+    return _format_event_out(event, current_user, db, invite_token=token)
 
 
 @router.patch("/{event_id}", response_model=EventOut)

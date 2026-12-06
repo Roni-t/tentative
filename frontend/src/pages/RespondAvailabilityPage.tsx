@@ -37,6 +37,9 @@ export const RespondAvailabilityPage: React.FC = () => {
           return;
         }
         setEvent(ev);
+        // Remember an invitee's personal link in this browser, so the event page knows them even before
+        // they answer or without an account. Not for hosts opening someone else's link.
+        if (inviteToken && !ev.is_host && !ev.is_cohost) api.setEditToken(ev.id, inviteToken);
 
         // Preload any existing slots for this edit token
         const existingSlots = await api.getMyAvailability(ev.id, inviteToken);

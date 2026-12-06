@@ -96,7 +96,7 @@ def test_guest_list_is_for_hosts_and_invitees_only(client, host, mia):
     assert client.get(f"/api/events/{event['id']}/guests", headers=host).status_code == 200
     assert client.get(f"/api/events/{event['id']}/guests", headers=mia).status_code == 403
     client.cookies.clear()
-    assert client.get(f"/api/events/{event['id']}/guests").status_code == 401
+    assert client.get(f"/api/events/{event['id']}/guests").status_code == 403
 
 
 def test_strangers_are_not_invitees(client, host, mia):

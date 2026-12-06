@@ -15,6 +15,7 @@ from app.models.invitee import Invitee
 from app.models.user import User
 from app.schemas.rsvp import RsvpPage
 from app.services.event_service import event_service
+from app.services.invitee_service import invitee_service
 from app.services.notification_service import notification_service
 
 STATUSES = ("going", "maybe", "not_going")
@@ -97,15 +98,8 @@ class RsvpService:
 
     def my_token(self, event_id: int, token: Optional[str], user: Optional[User], db: Session) -> Optional[str]:
         """The viewer's RSVP token on this event: the personal token saved in their browser, or their account's invitee row."""
-        if token:
-            mine = db.query(Invitee).filter(Invitee.event_id == event_id, Invitee.response_token == token).first()
-            if mine:
-                return mine.response_token
-        if user:
-            mine = db.query(Invitee).filter(Invitee.event_id == event_id, Invitee.phone_hash == user.phone_hash).first()
-            if mine:
-                return mine.response_token
-        return None
+        mine = invitee_service.viewer_invitee(event_id, token, user, db)
+        return mine.response_token if mine else None
 
 
 rsvp_service = RsvpService()

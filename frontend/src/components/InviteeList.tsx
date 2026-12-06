@@ -40,7 +40,12 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
   const [qr, setQr] = useState<QrLink | null>(null);
   // Once a time is set the list switches to RSVPs, and share/copy hand out RSVP links instead
   const rsvpMode = event.status === 'finalized' && !!event.finalized_start_time;
-  const linkFor = (invitee: Invitee) => (rsvpMode ? invitee.rsvp_link : invitee.link);
+  // Built from the site the host is on, like the group link (DEV-181). The server's links use PUBLIC_APP_URL,
+  // which is only right for texts; when it pointed somewhere else, people answered a different copy of the app.
+  const respondLink = (invitee: Invitee) =>
+    `${window.location.origin}/events/${event.id}/respond?invite=${encodeURIComponent(invitee.response_token)}`;
+  const rsvpLink = (invitee: Invitee) => `${window.location.origin}/rsvp/${encodeURIComponent(invitee.response_token)}`;
+  const linkFor = (invitee: Invitee) => (rsvpMode ? rsvpLink(invitee) : respondLink(invitee));
 
   const load = async () => {
     try {
@@ -61,9 +66,9 @@ export const InviteeList: React.FC<InviteeListProps> = ({ event }) => {
     if (rsvpMode && event.finalized_start_time) {
       const start = event.finalized_start_time;
       const when = `${shortDateInZone(start, event.timezone)} at ${timeInZone(start, event.timezone)} ${zoneName(start, event.timezone)}`;
-      return `${host} set a time for ${event.title}: ${when}. Are you coming? ${invitee.rsvp_link}`;
+      return `${host} set a time for ${event.title}: ${when}. Are you coming? ${rsvpLink(invitee)}`;
     }
-    return `${host} would like to know when you can meet for ${event.title}! ${invitee.link}`;
+    return `${host} would like to know when you can meet for ${event.title}! ${respondLink(invitee)}`;
   };
 
   const copy = async (text: string) => {
