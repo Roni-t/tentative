@@ -36,8 +36,11 @@ export const GuestList: React.FC<{ event: Event }> = ({ event }) => {
           <table className="w-full text-left text-xs">
             <thead className="text-zinc-500">
               <tr className="border-b border-white/10">
-                <th scope="col" className="py-2 px-2 max-sm:px-1.5 font-medium sm:w-[55%]">Name</th>
-                <th scope="col" className="py-2 px-2 max-sm:px-1.5 font-medium">{rsvpMode ? 'RSVP' : 'Response'}</th>
+                <th scope="col" className="py-2 px-2 max-sm:px-1.5 font-medium">Name</th>
+                {/* Status sits on the right edge; this list has no actions column (DEV-184) */}
+                <th scope="col" className="py-2 px-2 max-sm:px-1.5 font-medium text-right w-px whitespace-nowrap">
+                  {rsvpMode ? 'RSVP' : 'Response'}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -47,7 +50,7 @@ export const GuestList: React.FC<{ event: Event }> = ({ event }) => {
                     {guest.name}
                     {guest.joined_via_link && <span className="block text-[11px] text-zinc-500">joined via link</span>}
                   </td>
-                  <td className="py-3 px-2 max-sm:px-1.5">
+                  <td className="py-3 px-2 max-sm:px-1.5 text-right whitespace-nowrap">
                     {rsvpMode ? (
                       guest.rsvp_status ? (
                         <span className={RSVP_PILL[guest.rsvp_status].className}>{RSVP_PILL[guest.rsvp_status].label}</span>
