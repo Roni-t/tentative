@@ -38,12 +38,19 @@ class InviteePhoneVerifyPayload(BaseModel):
     phone: str = Field(..., max_length=64)
     code: str = Field(..., max_length=16)
     timezone: Optional[str] = Field(None, max_length=64)
+    # The two boxes on the response page (DEV-185). The first is required; both start unchecked.
+    texts_opt_in: bool = False
+    host_updates_opt_in: bool = False
 
 
 class InviteePhoneVerifyOut(BaseModel):
     message: str
-    account_created: bool
-    token: str
+    has_account: bool  # the number already has an account, so the page offers to log in instead
+    account_claim: str  # pass to /account within 15 minutes if they want an account
+
+
+class InviteeAccountPayload(BaseModel):
+    account_claim: str = Field(..., max_length=2048)
 
 
 class HostUpdatePayload(BaseModel):

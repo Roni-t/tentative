@@ -21,3 +21,16 @@ def format_local(dt: datetime, tz_name: str) -> str:
     local = to_utc(dt).astimezone(ZoneInfo(tz_name))
     hour = local.hour % 12 or 12
     return f"{local:%a, %b} {local.day}, {hour}:{local:%M %p %Z}"
+
+
+def date_local(dt: datetime, tz_name: str) -> str:
+    """Like "Fri, Dec 4" in the given IANA timezone."""
+    local = to_utc(dt).astimezone(ZoneInfo(tz_name))
+    return f"{local:%a, %b} {local.day}"
+
+
+def time_local(dt: datetime, tz_name: str) -> str:
+    """Like "7:00 PM CST" in the given IANA timezone."""
+    local = to_utc(dt).astimezone(ZoneInfo(tz_name))
+    hour = local.hour % 12 or 12
+    return f"{hour}:{local:%M %p %Z}"

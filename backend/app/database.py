@@ -33,3 +33,30 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# Columns added after a table already existed. create_all() only makes missing tables, so on a database
+# that is already deployed these are added here instead of requiring a reset. Each is (table, column, DDL).
+ADDED_COLUMNS = [
+    ("users", "host_alerts_opt_in", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("invitees", "host_updates_opt_in", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("notifications", "status", "VARCHAR(16) NOT NULL DEFAULT 'sent'"),
+]
+
+
+def add_missing_columns(bind=None) -> list:
+    """Add any column in ADDED_COLUMNS that an existing table lacks. Returns what was added."""
+    from sqlalchemy import inspect, text
+
+    bind = bind or engine
+    inspector = inspect(bind)
+    added = []
+    with bind.begin() as conn:
+        for table, column, ddl in ADDED_COLUMNS:
+            if not inspector.has_table(table):
+                continue
+            if column in {c["name"] for c in inspector.get_columns(table)}:
+                continue
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+            added.append(f"{table}.{column}")
+    return added

@@ -9,7 +9,7 @@ interface AuthContextType {
   /** True after a session expires or is revoked while someone was logged in. */
   sessionEnded: boolean;
   /** UC-1: verify the texted code and create the account. */
-  register: (name: string, phone: string, code: string) => Promise<User>;
+  register: (name: string, phone: string, code: string, smsOptIn?: boolean) => Promise<User>;
   /** UC-2: verify the texted code and start a session. */
   login: (phone: string, code: string, keepSignedIn: boolean) => Promise<User>;
   logout: () => Promise<void>;
@@ -75,8 +75,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => document.removeEventListener('visibilitychange', recheck);
   }, []);
 
-  const register = async (name: string, phone: string, code: string) => {
-    const res = await api.registerVerify(name, phone, code);
+  const register = async (name: string, phone: string, code: string, smsOptIn = false) => {
+    const res = await api.registerVerify(name, phone, code, smsOptIn);
     setUser(res.user);
     setSessionEnded(false);
     setDevNotice(null);

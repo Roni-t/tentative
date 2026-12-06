@@ -116,6 +116,7 @@ export interface RsvpPage {
   closed_reason?: string | null;
   capacity_limit?: number | null;
   spots_left?: number | null;
+  can_add_to_calendar: boolean;
 }
 
 export interface ChangeLog {

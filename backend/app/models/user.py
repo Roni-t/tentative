@@ -12,6 +12,8 @@ class User(Base):
     phone_number_encrypted = Column(String(512), nullable=False)
     phone_hash = Column(String(64), unique=True, index=True, nullable=False)
     is_admin = Column(Boolean, default=False, nullable=False)
+    # Checked the SMS box at signup: texts about events they host (DEV-186). Login codes don't need it.
+    host_alerts_opt_in = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships

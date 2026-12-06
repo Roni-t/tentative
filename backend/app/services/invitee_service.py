@@ -9,19 +9,22 @@ from typing import Dict, List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.adapters.sms_adapter import get_sms_adapter
 from app.config import settings
 from app.core.encryption import decrypt_phone, encrypt_phone, hash_phone, validate_name, validate_phone
-from app.core.security import generate_secure_token
-from app.core.timefmt import format_local, is_valid_timezone, to_utc
+from app.core.security import create_access_token, decode_access_token, generate_secure_token
+from app.core.timefmt import date_local, format_local, is_valid_timezone, time_local, to_utc
 from app.models.availability import Availability
 from app.models.event import Event
-from app.models.invitee import Invitee, RemovedInviteLink, SmsOptOut
+from app.models.invitee import Invitee, RemovedInviteLink
 from app.models.notification import Notification
 from app.models.user import User
 from app.services.auth_service import auth_service
 from app.services.event_service import event_service
-from app.services.notification_service import notification_service
+from app.services import sms_templates
+from app.services.messaging_service import messaging_service
+
+
+ACCOUNT_CLAIM_MINUTES = 15
 
 
 def _bad_request(detail: str) -> HTTPException:
@@ -77,24 +80,7 @@ class InviteeService:
         return invitee.timezone or event.timezone
 
     def is_opted_out(self, phone_hash: str, db: Session) -> bool:
-        return db.query(SmsOptOut).filter(SmsOptOut.phone_hash == phone_hash).first() is not None
-
-    def _text(self, event: Event, invitee: Invitee, message: str, notification_type: str, db: Session) -> bool:
-        """Text one invitee. Does nothing if they have no verified number or opted out."""
-        if not invitee.phone_hash or self.is_opted_out(invitee.phone_hash, db):
-            return False
-        phone = decrypt_phone(invitee.phone_encrypted)
-        if not phone:
-            return False
-        db.add(Notification(
-            event_id=event.id,
-            recipient=invitee.name,
-            message=message,
-            notification_type=notification_type,
-            sent_at=datetime.now(timezone.utc),
-        ))
-        db.commit()
-        return get_sms_adapter().send_notification(phone, message)
+        return messaging_service.is_opted_out(phone_hash, db)
 
     def _host_name(self, event: Event) -> str:
         return event.creator.name if event.creator else "Your host"
@@ -165,13 +151,14 @@ class InviteeService:
     def to_out(self, event: Event, inv: Invitee, db: Session) -> Dict:
         # Phone numbers are never returned, only whether we can text this person
         opted_out = bool(inv.phone_hash) and self.is_opted_out(inv.phone_hash, db)
+        # "Gets texts" on the host's list: verified, agreed to texts, and hasn't replied STOP
         return {
             "id": inv.id,
             "name": inv.name,
             "responded_at": inv.responded_at,
             "reminder_sent_at": inv.reminder_sent_at,
             "joined_via_link": inv.joined_via_link,
-            "can_text": bool(inv.phone_hash) and not opted_out,
+            "can_text": messaging_service.can_text_invitee(inv, db),
             "sms_opted_out": opted_out,
             "response_token": inv.response_token,
             "link": self.respond_link(event, inv),
@@ -209,9 +196,16 @@ class InviteeService:
             raise _bad_request(str(e))
         return auth_service.send_code(normalized, db)
 
-    def verify_phone(self, token: str, phone: str, code: str, tz: Optional[str], db: Session):
-        """Check the code, save the number on the invitee, and create or link their account."""
+    def verify_phone(self, token: str, phone: str, code: str, tz: Optional[str], texts_opt_in: bool,
+                     host_updates_opt_in: bool, db: Session) -> Dict:
+        """Check the code and save the number on the invitee for texts (DEV-65, DEV-185).
+
+        The form exists to sign up for texts, so the consent box is required. No account is created here:
+        the response page asks first, and save_to_account does it if they say yes.
+        """
         invitee = self._find_by_token(token, db)
+        if not texts_opt_in:
+            raise _bad_request("Check the box to agree to texts about events you're invited to.")
         try:
             normalized = validate_phone(phone)
         except ValueError as e:
@@ -229,37 +223,55 @@ class InviteeService:
         invitee.phone_encrypted = encrypt_phone(normalized)
         invitee.phone_hash = phone_hash
         invitee.timezone = tz or invitee.timezone
+        invitee.host_updates_opt_in = bool(host_updates_opt_in)
+        db.commit()
 
-        user = db.query(User).filter(User.phone_hash == phone_hash).first()
-        created = user is None
-        if created:
+        messaging_service.record_consent(phone_hash, "response", db)
+        messaging_service.send_opt_in_confirmation(normalized, db, recipient=invitee.name)
+
+        has_account = db.query(User).filter(User.phone_hash == phone_hash).first() is not None
+        # Proves for a short while that this browser verified this number, so "save to an account" needs
+        # no second code
+        claim = create_access_token(
+            {"typ": "account_claim", "inv": invitee.id, "ph": phone_hash},
+            expires_delta=timedelta(minutes=ACCOUNT_CLAIM_MINUTES),
+        )
+        return {"message": "Done. We'll text you when the time is set.", "has_account": has_account,
+                "account_claim": claim}
+
+    def save_to_account(self, token: str, claim: str, db: Session) -> User:
+        """They said yes to "save this to an account": create the account or use the existing one, and attach
+        this response to it. The caller signs them in."""
+        invitee = self._find_by_token(token, db)
+        data = decode_access_token(claim or "")
+        if (not data or data.get("typ") != "account_claim" or data.get("inv") != invitee.id
+                or not invitee.phone_hash or data.get("ph") != invitee.phone_hash):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                                detail="Verify your number again to save this to an account.")
+
+        user = db.query(User).filter(User.phone_hash == invitee.phone_hash).first()
+        if user is None:
             try:
                 account_name = validate_name(invitee.name)
             except ValueError:
                 account_name = "Tentative User"
-            user = User(name=account_name, phone_number_encrypted=invitee.phone_encrypted, phone_hash=phone_hash,
-                        created_at=datetime.now(timezone.utc))
+            user = User(name=account_name, phone_number_encrypted=invitee.phone_encrypted,
+                        phone_hash=invitee.phone_hash, created_at=datetime.now(timezone.utc))
             db.add(user)
             db.flush()
-        # Their response now belongs to the account
         db.query(Availability).filter(
-            Availability.event_id == invitee.event_id, Availability.edit_token == token
+            Availability.event_id == invitee.event_id, Availability.edit_token == invitee.response_token
         ).update({"user_id": user.id})
         db.commit()
-
-        session_token, _ = auth_service.start_session(user, keep_signed_in=True, db=db)
-        return {"message": "Done. Log in with this number anytime to see all your events.",
-                "account_created": created, "token": session_token}
+        db.refresh(user)
+        return user
 
     def opt_out(self, phone: str, db: Session) -> None:
         try:
             normalized = validate_phone(phone)
         except ValueError as e:
             raise _bad_request(str(e))
-        p_hash = hash_phone(normalized)
-        if not self.is_opted_out(p_hash, db):
-            db.add(SmsOptOut(phone_hash=p_hash, created_at=datetime.now(timezone.utc)))
-            db.commit()
+        messaging_service.opt_out(hash_phone(normalized), db)
 
     # ------------------------------------------------------------ FR-20
 
@@ -310,11 +322,9 @@ class InviteeService:
         if already:
             return
         count = db.query(Invitee).filter(Invitee.event_id == event.id).count()
-        notification_service.notify_host(
-            event,
-            f'Tentative: All {count} invitees have responded to "{event.title}". Pick a time: {self.finalize_link(event)}',
-            "ready_to_finalize",
-            db,
+        # Texted only if the host checked the SMS box at signup; logged either way so it's sent once
+        messaging_service.text_host(
+            event, sms_templates.all_responded(count, event.title, self.finalize_link(event)), "ready_to_finalize", db
         )
 
     # ------------------------------------------------------------ FR-18
@@ -333,10 +343,10 @@ class InviteeService:
                 Invitee.event_id == event.id, Invitee.responded_at.is_(None), Invitee.reminder_sent_at.is_(None)
             ).all()
             for invitee in pending:
-                message = (f'Tentative: {self._host_name(event)} is waiting on your availability for "{event.title}". '
-                           f"Respond by {format_local(deadline, self._tz(event, invitee))}: "
-                           f"{self.respond_link(event, invitee)} Reply STOP to opt out.")
-                if self._text(event, invitee, message, "deadline_reminder", db):
+                message = sms_templates.reminder(self._host_name(event), event.title,
+                                                 format_local(deadline, self._tz(event, invitee)),
+                                                 self.respond_link(event, invitee))
+                if messaging_service.text_invitee(event, invitee, message, "deadline_reminder", db):
                     invitee.reminder_sent_at = now
                     db.commit()
                     sent += 1
@@ -352,10 +362,14 @@ class InviteeService:
         if len(body) > settings.HOST_UPDATE_MAX_LENGTH:
             raise _bad_request(f"Updates must be {settings.HOST_UPDATE_MAX_LENGTH} characters or fewer.")
 
-        text = f"Tentative – {event.title} update from {user.name}: {body}"
+        text = sms_templates.host_update(user.name, event.title, body)
         invitees = db.query(Invitee).filter(Invitee.event_id == event.id).all()
-        opted_out = [i for i in invitees if i.phone_hash and self.is_opted_out(i.phone_hash, db)]
-        recipients = [i for i in invitees if i.phone_hash and i not in opted_out]
+        # Only people who asked for host updates get them (DEV-65). "Turned off texts" counts those who
+        # asked for them and later replied STOP.
+        wants_updates = [i for i in invitees if i.phone_hash and i.host_updates_opt_in
+                         and messaging_service.has_consent(i.phone_hash, db)]
+        opted_out = [i for i in wants_updates if self.is_opted_out(i.phone_hash, db)]
+        recipients = [i for i in wants_updates if i not in opted_out]
 
         def plural(n: int) -> str:
             return f"{n} invitee" + ("" if n == 1 else "s")
@@ -368,7 +382,8 @@ class InviteeService:
         if preview:
             return {**result, "sent_count": 0, "message": "Preview only; nothing was sent."}
 
-        sent = sum(1 for i in recipients if self._text(event, i, text, "host_update", db))
+        sent = sum(1 for i in recipients
+                   if messaging_service.text_invitee(event, i, text, "host_update", db, host_update=True))
         # Activity feed (change history) is visible to everyone on the event page, opted out or not
         event_service.log_change(event.id, user.id, "host_update", f"Update from {user.name}: {body}", db)
         return {**result, "sent_count": sent, "message": f"Update sent to {plural(sent)}."}
@@ -376,21 +391,28 @@ class InviteeService:
     # ------------------------------------------------------------ FR-22
 
     def notify_finalized(self, event: Event, db: Session) -> int:
+        """Text each invitee the final time in their own timezone. The link is their RSVP page, which also
+        has the add-to-calendar buttons the registered wording promises."""
         start = event.finalized_start_time
-        where = f" at {event.location}" if event.location else ""
         sent = 0
         for invitee in db.query(Invitee).filter(Invitee.event_id == event.id).all():
-            message = (f'Tentative: "{event.title}" is set for {format_local(start, self._tz(event, invitee))}{where}. '
-                       f"Are you coming? {self.rsvp_link(invitee)}")
-            if self._text(event, invitee, message, "finalized", db):
+            tz = self._tz(event, invitee)
+            message = sms_templates.finalized(event.title, date_local(start, tz), time_local(start, tz),
+                                              self.rsvp_link(invitee))
+            if messaging_service.text_invitee(event, invitee, message, "finalized", db):
                 sent += 1
         return sent
 
     def notify_canceled(self, event: Event, db: Session) -> int:
         """Text every invitee who gets texts that the event was canceled."""
-        message = f'Tentative: "{event.title}" was canceled by the host.'
-        return sum(1 for invitee in db.query(Invitee).filter(Invitee.event_id == event.id).all()
-                   if self._text(event, invitee, message, "canceled", db))
+        # "on [Date]" is the event's date once a time was set, otherwise the day it was canceled
+        when = event.finalized_start_time or datetime.now(timezone.utc)
+        sent = 0
+        for invitee in db.query(Invitee).filter(Invitee.event_id == event.id).all():
+            message = sms_templates.canceled(self._host_name(event), event.title, date_local(when, self._tz(event, invitee)))
+            if messaging_service.text_invitee(event, invitee, message, "canceled", db):
+                sent += 1
+        return sent
 
 
 invitee_service = InviteeService()

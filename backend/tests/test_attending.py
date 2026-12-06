@@ -50,7 +50,7 @@ def test_logged_in_invitee_who_responds_by_personal_link_is_attending(client, ho
 
 def test_invitee_who_verified_their_number_is_attending_after_logging_in(client, host):
     event = create_event(client, host, title="Team Dinner")
-    add_invitee(client, host, event["id"], "Sam", phone="+14695550166")
+    add_invitee(client, host, event["id"], "Sam", phone="+14695550166", account=True)
     sam = bearer(login_user(client, phone="+14695550166"))
     assert attending(client, sam) == ["Team Dinner"]
 
