@@ -8,7 +8,7 @@ import { AvailabilityGrid } from '../components/AvailabilityGrid';
 import { TextOptIn } from '../components/TextOptIn';
 import { ShareLinkQrButton } from '../components/ShareLinkQrButton';
 import { LegalNote, TermsLink } from '../components/LegalLinks';
-import { Calendar, User as UserIcon, Check, ArrowRight, Sparkles, MapPin, Clock } from 'lucide-react';
+import { Calendar, User as UserIcon, Check, ArrowLeft, ArrowRight, Sparkles, MapPin, Clock } from 'lucide-react';
 
 export const RespondAvailabilityPage: React.FC = () => {
   const { id, token } = useParams<{ id?: string; token?: string }>();
@@ -105,6 +105,15 @@ export const RespondAvailabilityPage: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-4 sm:space-y-8">
+      {/* Same page for hosts and invitees, so everyone gets the way back (DEV-177) */}
+      <Link
+        to={`/events/${event.id}`}
+        className="inline-flex items-center space-x-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+      >
+        <ArrowLeft className="w-3.5 h-3.5" />
+        <span>Back to event page</span>
+      </Link>
+
       {/* Event Header */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-zinc-800 space-y-3">
         <div className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
