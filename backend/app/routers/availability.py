@@ -101,4 +101,7 @@ def import_calendar(event_id: int, payload: CalendarImportPayload, db: Session =
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
     if event.status == "canceled":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Event has been canceled.")
+    if event.status == "finalized":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="This event's time has been finalized; availability is locked.")
     return free_slots(event, payload.ics_text)

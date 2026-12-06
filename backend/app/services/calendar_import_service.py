@@ -4,16 +4,22 @@ A participant uploads a .ics file exported from Google, Apple or Outlook calenda
 counts as busy time; the slots of this Tentative event that don't overlap any busy time are returned
 as free, so the availability grid can be pre-filled. Nothing is saved until the participant clicks Save.
 Only start and end times are read; titles and other calendar details are never stored (NFR-5).
+
+DEV-179 added what real calendars need: repeating events (RRULE, with EXDATE skips), DURATION instead of
+DTEND, and exports up to 5 MB. Repeats are expanded only inside the Tentative event's dates.
 """
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional, Tuple
 from zoneinfo import ZoneInfo
+
+from dateutil.rrule import rrulestr
 
 from fastapi import HTTPException, status
 
 from app.models.event import Event
 
-MAX_ICS_BYTES = 1_000_000
+MAX_ICS_BYTES = 5_000_000  # a few years of a busy calendar can pass 1 MB
 Busy = Tuple[datetime, datetime]
 
 
@@ -33,7 +39,7 @@ def _unfold(text: str) -> List[str]:
 
 
 def _parse_time(prop: str, value: str, default_tz: ZoneInfo) -> Tuple[datetime, bool]:
-    """Return (UTC datetime, is_all_day) for a DTSTART/DTEND line."""
+    """Return (time-zone-aware datetime in its own zone, is_all_day) for a DTSTART/DTEND/EXDATE value."""
     params = {}
     for part in prop.split(";")[1:]:
         if "=" in part:
@@ -42,19 +48,52 @@ def _parse_time(prop: str, value: str, default_tz: ZoneInfo) -> Tuple[datetime, 
     value = value.strip()
     if params.get("VALUE", "").upper() == "DATE" or (len(value) == 8 and value.isdigit()):
         d = datetime.strptime(value, "%Y%m%d")
-        return d.replace(tzinfo=default_tz).astimezone(timezone.utc), True
+        return d.replace(tzinfo=default_tz), True
     if value.endswith("Z"):
         return datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc), False
     try:
         tz = ZoneInfo(params["TZID"]) if "TZID" in params else default_tz
     except Exception:
         tz = default_tz
-    return datetime.strptime(value[:15], "%Y%m%dT%H%M%S").replace(tzinfo=tz).astimezone(timezone.utc), False
+    return datetime.strptime(value[:15], "%Y%m%dT%H%M%S").replace(tzinfo=tz), False
 
 
-def parse_busy_times(ics_text: str, default_tz: ZoneInfo) -> List[Busy]:
+_DURATION = re.compile(r"^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
+
+
+def _parse_duration(value: str) -> Optional[timedelta]:
+    """DURATION like PT1H30M, P1D or P2W. None if it can't be read."""
+    m = _DURATION.match(value.strip().upper())
+    if not m or value.strip().upper() in ("P", "PT"):
+        return None
+    w, d, h, mi, sec = (int(x) if x else 0 for x in m.groups()[1:])
+    return timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=sec)
+
+
+def _rule_text(rule: str) -> str:
+    """dateutil wants UNTIL in UTC when DTSTART has a time zone; calendars also send date-only or floating UNTILs."""
+    def fix(m):
+        until = m.group(1)
+        if len(until) == 8:
+            return f"UNTIL={until}T235959Z"
+        return f"UNTIL={until}" if until.endswith("Z") else f"UNTIL={until}Z"
+    return re.sub(r"UNTIL=([0-9TZ]+)", fix, rule.strip(), flags=re.IGNORECASE)
+
+
+def _occurrences(start: datetime, rule: str, skips: List[datetime], window: Busy) -> List[datetime]:
+    """Starts of a repeating event that fall inside the window, minus EXDATE skips."""
+    try:
+        rr = rrulestr(_rule_text(rule), dtstart=start)
+        found = rr.between(window[0], window[1], inc=True)
+    except (ValueError, TypeError):
+        return [start]  # a rule this app can't read: keep the first meeting rather than fail the import
+    skipped = {s.astimezone(timezone.utc) for s in skips}
+    return [o for o in found if o.astimezone(timezone.utc) not in skipped]
+
+
+def parse_busy_times(ics_text: str, default_tz: ZoneInfo, window: Optional[Busy] = None) -> List[Busy]:
     if len(ics_text.encode("utf-8")) > MAX_ICS_BYTES:
-        raise _bad_request("Calendar file is too large (limit 1 MB).")
+        raise _bad_request("Calendar file is too large (limit 5 MB).")
     if "BEGIN:VCALENDAR" not in ics_text.upper():
         raise _bad_request("That file is not a calendar (.ics) file.")
 
@@ -71,11 +110,19 @@ def parse_busy_times(ics_text: str, default_tz: ZoneInfo) -> List[Busy]:
             if "start" in current and current.get("status") != "CANCELLED" and current.get("transp") != "TRANSPARENT":
                 start, all_day = current["start"]
                 if "end" in current:
-                    end = current["end"][0]
+                    length = current["end"][0] - start
+                elif current.get("duration") is not None:
+                    length = current["duration"]
                 else:
-                    end = start + (timedelta(days=1) if all_day else timedelta(hours=1))
-                if end > start:
-                    busy.append((start, end))
+                    length = timedelta(days=1) if all_day else timedelta(hours=1)
+                if length > timedelta(0):
+                    starts = [start]
+                    if current.get("rrule") and window:
+                        # widen by the event's length so a meeting that starts just before the window still counts
+                        starts = _occurrences(start, current["rrule"], current.get("exdates", []),
+                                              (window[0] - length, window[1]))
+                    for s in starts:
+                        busy.append((s.astimezone(timezone.utc), (s + length).astimezone(timezone.utc)))
             current = None
         elif current is not None:
             try:
@@ -85,7 +132,17 @@ def parse_busy_times(ics_text: str, default_tz: ZoneInfo) -> List[Busy]:
                     current["end"] = _parse_time(prop, value, default_tz)
             except ValueError:
                 raise _bad_request("The calendar file has a date this app can't read.")
-            if name == "STATUS":
+            if name == "RRULE":
+                current["rrule"] = value
+            elif name == "EXDATE":
+                for part in value.split(","):
+                    try:
+                        current.setdefault("exdates", []).append(_parse_time(prop, part, default_tz)[0])
+                    except ValueError:
+                        pass
+            elif name == "DURATION":
+                current["duration"] = _parse_duration(value)
+            elif name == "STATUS":
                 current["status"] = value.strip().upper()
             elif name == "TRANSP":
                 current["transp"] = value.strip().upper()
@@ -110,8 +167,9 @@ def event_slots(event: Event) -> List[Busy]:
 
 
 def free_slots(event: Event, ics_text: str) -> dict:
-    busy = parse_busy_times(ics_text, ZoneInfo(event.timezone or "UTC"))
     all_slots = event_slots(event)
+    window = (all_slots[0][0], all_slots[-1][1]) if all_slots else None
+    busy = parse_busy_times(ics_text, ZoneInfo(event.timezone or "UTC"), window)
     free = [s for s in all_slots if not any(b_start < s[1] and b_end > s[0] for b_start, b_end in busy)]
     iso = lambda dt: dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     return {
