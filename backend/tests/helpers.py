@@ -16,12 +16,14 @@ def future_slot(hour: int = 19, hours: int = 2):
 
 
 
-def register_user(client, phone: str = "+19725550142", name: str = "Test Host") -> dict:
-    """Run the full UC-1 account creation flow and return Authorization headers."""
+def register_user(client, phone: str = "+19725550142", name: str = "Test Host", sms_opt_in: bool = False) -> dict:
+    """Run the full UC-1 account creation flow and return Authorization headers.
+    sms_opt_in checks the signup page's SMS box (host alerts + invited-event texts)."""
     req = client.post("/api/auth/register/request-code", json={"phone": phone, "name": name})
     assert req.status_code == 200, req.text
     code = req.json()["dev_code"]
-    verify = client.post("/api/auth/register/verify", json={"phone": phone, "name": name, "code": code})
+    verify = client.post("/api/auth/register/verify",
+                         json={"phone": phone, "name": name, "code": code, "sms_opt_in": sms_opt_in})
     assert verify.status_code == 201, verify.text
     return {"Authorization": f"Bearer {verify.json()['token']}"}
 
@@ -56,8 +58,10 @@ def create_event(client, headers: dict, **overrides) -> dict:
     return res.json()
 
 
-def add_invitee(client, headers: dict, event_id: int, name: str, phone: str = None, timezone: str = None) -> dict:
-    """Add an invitee by name. If a phone is given, the invitee also verifies it through their link."""
+def add_invitee(client, headers: dict, event_id: int, name: str, phone: str = None, timezone: str = None,
+                host_updates: bool = True, account: bool = False) -> dict:
+    """Add an invitee by name. If a phone is given, the invitee also verifies it through their link, checking the
+    texts consent box and (unless host_updates=False) the host-updates box. account=True also saves it to an account."""
     res = client.post(f"/api/events/{event_id}/invitees", json={"name": name}, headers=headers)
     assert res.status_code == 201, res.text
     invitee = res.json()
@@ -65,11 +69,16 @@ def add_invitee(client, headers: dict, event_id: int, name: str, phone: str = No
         token = invitee["response_token"]
         req = client.post(f"/api/invite/{token}/phone/request-code", json={"phone": phone})
         assert req.status_code == 200, req.text
-        body = {"phone": phone, "code": req.json()["dev_code"]}
+        body = {"phone": phone, "code": req.json()["dev_code"], "texts_opt_in": True,
+                "host_updates_opt_in": host_updates}
         if timezone:
             body["timezone"] = timezone
         verify = client.post(f"/api/invite/{token}/phone/verify", json=body)
         assert verify.status_code == 200, verify.text
+        if account:  # they said yes to "save this to an account"
+            saved = client.post(f"/api/invite/{token}/account", json={"account_claim": verify.json()["account_claim"]})
+            assert saved.status_code == 200, saved.text
+            client.cookies.clear()
         invitee = next(i for i in client.get(f"/api/events/{event_id}/invitees", headers=headers).json()
                        if i["id"] == invitee["id"])
     return invitee

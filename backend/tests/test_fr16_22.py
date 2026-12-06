@@ -31,7 +31,8 @@ def _texts_to(outbox, phone):
 
 @pytest.fixture
 def host(client):
-    return register_user(client, phone=HOST_PHONE, name=HOST_NAME)
+    # Checked the SMS box at signup, so F-20's "all responded" text may go to them
+    return register_user(client, phone=HOST_PHONE, name=HOST_NAME, sms_opt_in=True)
 
 
 @pytest.fixture
@@ -124,9 +125,9 @@ def test_f18_reminder_targets_exactly_the_non_responders(client, db_session, hos
     assert _texts_to(sms_outbox, HOST_PHONE) == []
     (text2,) = _texts_to(sms_outbox, INVITEES[1][1])
     (text3,) = _texts_to(sms_outbox, INVITEES[2][1])
-    assert text2.startswith(f'Tentative: {HOST_NAME} is waiting on your availability for "Team Dinner". ')
-    assert f"Respond by {format_local(deadline, 'America/Chicago')}:" in text2
-    assert f"Respond by {format_local(deadline, 'America/Los_Angeles')}:" in text3  # Invitee3 sees PST
+    assert text2.startswith(f"Tentative: {HOST_NAME} still needs your availability for Team Dinner. "
+                            f"Responses close {format_local(deadline, 'America/Chicago')}: ")
+    assert f"Responses close {format_local(deadline, 'America/Los_Angeles')}:" in text3  # Invitee3 sees PST
     assert text2.endswith("Reply STOP to opt out.")
     assert f"/events/{event['id']}/respond?invite=" in text2
 
@@ -177,7 +178,8 @@ def test_f19_host_broadcasts_update_to_opted_in_invitees(client, host, event_wit
     preview = client.post(f"/api/events/{event['id']}/updates?preview=true", json=body, headers=host)
     assert preview.status_code == 200
     p = preview.json()
-    assert p["preview"] == f"Tentative – Team Dinner update from {HOST_NAME}: Location changed to ECSS 4.619"
+    assert p["preview"] == (f"Tentative: Update from {HOST_NAME} about Team Dinner: Location changed to ECSS 4.619 "
+                            "Reply STOP to opt out.")
     assert p["confirm_text"] == "Text this update to 3 invitees? 1 has turned off texts."
     assert sms_outbox == []  # preview never sends
 
@@ -225,8 +227,8 @@ def test_f20_host_texted_once_when_last_invitee_responds(client, host, event_wit
 
     submit_availability(client, event["id"], "Invitee3", SLOT, token=invitees[2]["response_token"])
     (text,) = _texts_to(sms_outbox, HOST_PHONE)
-    assert text.startswith('Tentative: All 3 invitees have responded to "Team Dinner". Pick a time: ')
-    assert text.endswith(f"/events/{event['id']}/finalize")
+    assert text == (f"Tentative: All 3 invitees have responded to Team Dinner. Pick the final time here: "
+                    f"https://tentative-frontend.onrender.com/events/{event['id']}/finalize Reply STOP to opt out.")
     assert client.get(f"/api/events/{event['id']}", headers=host).json()["ready_to_finalize"] is True
 
     # Editing a response afterwards does not re-text the host
@@ -294,9 +296,8 @@ def test_fr22_invitees_notified_in_their_timezone_on_finalization(client, host, 
 
     (central,) = _texts_to(sms_outbox, INVITEES[0][1])
     (pacific,) = _texts_to(sms_outbox, INVITEES[2][1])
-    assert '"Team Dinner" is set for Fri, Dec 4, 7:00 PM CST' in central
-    assert '"Team Dinner" is set for Fri, Dec 4, 5:00 PM PST' in pacific
-    assert "ECSS 2.410" in central
+    assert central.startswith("Tentative: Team Dinner is set for Fri, Dec 4 at 7:00 PM CST. Add it to your calendar: ")
+    assert pacific.startswith("Tentative: Team Dinner is set for Fri, Dec 4 at 5:00 PM PST. Add it to your calendar: ")
     assert _texts_to(sms_outbox, INVITEES[1][1]) == []  # opted out
 
 
@@ -316,7 +317,8 @@ def test_invitee_management_rules(client, db_session, host, event_with_invitees)
     # The same number can't be verified twice on one event
     token = client.post(f"/api/events/{event['id']}/invitees", json={"name": "Again"}, headers=host).json()["response_token"]
     code = client.post(f"/api/invite/{token}/phone/request-code", json={"phone": "(469) 555-0101"}).json()["dev_code"]
-    dup = client.post(f"/api/invite/{token}/phone/verify", json={"phone": "(469) 555-0101", "code": code})
+    dup = client.post(f"/api/invite/{token}/phone/verify",
+                      json={"phone": "(469) 555-0101", "code": code, "texts_opt_in": True})
     assert dup.status_code == 409
     # Invalid phones and bad links are rejected
     bad = client.post(f"/api/invite/{token}/phone/request-code", json={"phone": "555"})
@@ -363,19 +365,36 @@ def test_general_link_response_is_listed_as_joined_via_link(client, host):
     assert listed[0]["responded_at"] is not None
 
 
-def test_verifying_a_phone_creates_an_account_and_links_the_response(client, db_session, host):
+def test_verifying_a_phone_asks_before_creating_an_account(client, db_session, host):
+    """DEV-65: verifying saves the number for texts only. The account is made when they say yes."""
+    from app.models.availability import Availability
+    from app.models.user import User
     event = create_event(client, host)
     invitee = add_invitee(client, host, event["id"], "Sam")
     submit_availability(client, event["id"], "Sam", SLOT, token=invitee["response_token"])
     token = invitee["response_token"]
     code = client.post(f"/api/invite/{token}/phone/request-code", json={"phone": "+14695550166"}).json()["dev_code"]
-    res = client.post(f"/api/invite/{token}/phone/verify", json={"phone": "+14695550166", "code": code})
-    assert res.status_code == 200
-    assert res.json()["account_created"] is True
-    assert res.json()["token"]
-    # Wrong codes don't verify
-    bad = client.post(f"/api/invite/{token}/phone/verify", json={"phone": "+14695550166", "code": "000000"})
+    res = client.post(f"/api/invite/{token}/phone/verify",
+                      json={"phone": "+14695550166", "code": code, "texts_opt_in": True})
+    assert res.status_code == 200, res.text
+    assert res.json()["has_account"] is False
+    assert db_session.query(User).count() == 1  # only the host
+
+    client.cookies.clear()
+    saved = client.post(f"/api/invite/{token}/account", json={"account_claim": res.json()["account_claim"]})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["user"]["name"] == "Sam"
+    sam = db_session.query(User).filter(User.name == "Sam").one()
+    assert {a.user_id for a in db_session.query(Availability).filter(Availability.edit_token == token)} == {sam.id}
+    # Signed in by the cookie the response set
+    assert client.get("/api/auth/me").json()["name"] == "Sam"
+
+    # Wrong codes don't verify, and a made-up claim doesn't save to an account
+    bad = client.post(f"/api/invite/{token}/phone/verify",
+                      json={"phone": "+14695550166", "code": "000000", "texts_opt_in": True})
     assert bad.status_code == 400
+    client.cookies.clear()
+    assert client.post(f"/api/invite/{token}/account", json={"account_claim": "nope"}).status_code == 401
 
 
 # ------------------------------------------------------------------ Time zones in the heatmap

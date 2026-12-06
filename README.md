@@ -51,8 +51,16 @@ The project has no database migrations. If the tables change (for example after 
 | `TWILIO_PHONE_NUMBER` | Number that sends reminders and other texts |
 | `TWILIO_VERIFY_SERVICE_SID` | Twilio Verify service (`VA...`) that sends and checks sign-in codes |
 | `PUBLIC_APP_URL` | Base URL used in links inside texts. Defaults to `https://tentative-frontend.onrender.com` |
+| `SUPPORT_EMAIL` | Named in the HELP reply. Defaults to `kxn210043@utdallas.edu` |
 | `SEED_ON_STARTUP` | Adds demo data when `true` |
 | `ADMIN_NAME`, `ADMIN_PHONE` | Admin account created at startup |
+
+## Texts (A2P 10DLC)
+
+- Every event text is in `backend/app/services/sms_templates.py`, worded exactly like the campaign's registered samples. Change the registration before changing the wording.
+- People get event texts only after verifying their number and checking an SMS box (the response page or signup). Hosts get "all invitees responded" only if they checked the box at signup.
+- Replies: in the Twilio Messaging Service, set the incoming message webhook to `POST https://<backend>/api/sms/inbound` and turn **Advanced Opt-Out off**, so the app is the only thing answering STOP, START and HELP. Requests are checked against the Twilio signature.
+- Every text is logged per recipient in the `notifications` table, with `status` `sent`, `failed` or `logged` (in-app only).
 
 ## Quick tour
 

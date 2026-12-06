@@ -82,7 +82,8 @@ def test_f19_host_texts_an_update(client, host, sms_outbox):
     Preconditions: Team Dinner has Invitee1, Invitee2, Invitee3 (texts on) and Invitee4 (replied STOP).
     Input: event page "Text an update" card: "Location changed to ECSS 2.410", Preview, then Send.
     System conditions: database, SMS service (console) and frontend running.
-    Expected: preview "Tentative – Team Dinner update from Kaelan Nguyen: Location changed to ECSS 2.410";
+    Expected: preview "Tentative: Update from Kaelan Nguyen about Team Dinner: Location changed to ECSS 2.410
+    Reply STOP to opt out.";
     confirm "Text this update to 3 invitees? 1 has turned off texts."; the preview sends nothing. After Send:
     "Update sent to 3 invitees." Invitee1-3 get the text, Invitee4 does not, and the update appears in the
     event's change history, which everyone can see.
@@ -93,7 +94,8 @@ def test_f19_host_texts_an_update(client, host, sms_outbox):
     sms_outbox.clear()
 
     preview = client.post(f"/api/events/{event['id']}/updates?preview=true", json=body, headers=host).json()
-    assert preview["preview"] == "Tentative – Team Dinner update from Kaelan Nguyen: Location changed to ECSS 2.410"
+    assert preview["preview"] == ("Tentative: Update from Kaelan Nguyen about Team Dinner: Location changed to ECSS 2.410 "
+                                  "Reply STOP to opt out.")
     assert preview["confirm_text"] == "Text this update to 3 invitees? 1 has turned off texts."
     assert [m for m in sms_outbox if m["kind"] == "notification"] == []
 
@@ -194,8 +196,9 @@ def test_f30_invitee_changes_rsvp_through_their_link(client, db_session, host, s
     then "Maybe" on a phone (no login, same link); the event then starts.
     System conditions: database, SMS service (console) and frontend running.
     Expected: before a time is picked the link says "You can RSVP once the host picks a time." When the host
-    finalizes, Invitee1's text ends with "Are you coming? <their RSVP link>". Each answer is saved on Invitee1
-    (one entry, no duplicate) and the host is notified; the host's invitee list shows the latest answer and the
+    finalizes, Invitee1's text says "Add it to your calendar: <their RSVP link> Reply STOP to opt out."
+    Each answer is saved on Invitee1
+    (one entry, no duplicate) and logged for the host (not texted); the host's invitee list shows the latest answer and the
     RSVP link. Once the event starts, answers are refused with "This event has already started."
     """
     event, (inv1,) = team_dinner(client, host, invitees=INVITEES[:1])
@@ -206,7 +209,7 @@ def test_f30_invitee_changes_rsvp_through_their_link(client, db_session, host, s
     sms_outbox.clear()
     finalize(client, event, host, notify=True)
     (text,) = texts_to(sms_outbox, INVITEES[0][1])
-    assert text.endswith(f"Are you coming? {settings.PUBLIC_APP_URL}/rsvp/{token}")
+    assert text.endswith(f"Add it to your calendar: {settings.PUBLIC_APP_URL}/rsvp/{token} Reply STOP to opt out.")
 
     assert rsvp(client, token, "going").json()["rsvp_status"] == "going"      # laptop
     assert rsvp(client, token, "maybe").json()["rsvp_status"] == "maybe"      # phone, same link, no login

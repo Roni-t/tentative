@@ -14,3 +14,5 @@ class Notification(Base):
     message = Column(Text, nullable=False)
     notification_type = Column(String(64), nullable=False)
     sent_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    # Delivery log (DEV-113): 'sent', 'failed', or 'logged' for notices that are never texted
+    status = Column(String(16), default="sent", nullable=False)

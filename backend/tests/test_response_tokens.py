@@ -72,7 +72,8 @@ def test_replacement_token_works_for_the_text_opt_in(client, host):
     token = respond(client, first, "Gus", SLOT)
     second_token = respond(client, second, "Gus", SLOT, token=token)
     code = client.post(f"/api/invite/{second_token}/phone/request-code", json={"phone": "+14695550166"}).json()["dev_code"]
-    res = client.post(f"/api/invite/{second_token}/phone/verify", json={"phone": "+14695550166", "code": code})
+    res = client.post(f"/api/invite/{second_token}/phone/verify", json={"phone": "+14695550166", "code": code,
+                                                                           "texts_opt_in": True})
     assert res.status_code == 200, res.text
     can_text = [client.get(f"/api/events/{e['id']}/invitees", headers=host).json()[0]["can_text"] for e in (first, second)]
     assert can_text == [False, True]

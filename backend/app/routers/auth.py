@@ -66,7 +66,7 @@ def register_request_code(payload: RegisterRequestCodePayload, db: Session = Dep
 def register_verify(payload: RegisterVerifyPayload, response: Response, db: Session = Depends(get_db)):
     """Verify the code, then encrypt the phone number, store the account, and sign the user in."""
     user, token, expires_at = auth_service.complete_registration(
-        phone=payload.phone, name=payload.name, code=payload.code, db=db
+        phone=payload.phone, name=payload.name, code=payload.code, db=db, sms_opt_in=payload.sms_opt_in
     )
     return _signed_in(response, user, token, expires_at, persistent=True)
 

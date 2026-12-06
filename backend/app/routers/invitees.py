@@ -14,8 +14,12 @@ from app.schemas.invitee import (
     InviteePhonePayload,
     InviteePhoneVerifyOut,
     InviteePhoneVerifyPayload,
+    InviteeAccountPayload,
     OptOutPayload,
 )
+from app.routers.auth import _signed_in
+from app.schemas.auth import AuthResponse
+from app.services.auth_service import auth_service
 from app.services.event_service import event_service
 from app.services.invitee_service import invitee_service
 
@@ -71,8 +75,19 @@ def request_phone_code(token: str, payload: InviteePhonePayload, db: Session = D
 @router.post("/api/invite/{token}/phone/verify", response_model=InviteePhoneVerifyOut,
              dependencies=[Depends(rate_limit(max_requests=10, window_seconds=60))])
 def verify_phone(token: str, payload: InviteePhoneVerifyPayload, db: Session = Depends(get_db)):
-    """Check the code, then create (or link) the invitee's account."""
-    return invitee_service.verify_phone(token, payload.phone, payload.code, payload.timezone, db)
+    """Check the code and save the number for texts. Needs the consent box; sends the opt-in confirmation text.
+    Doesn't create an account: the page asks first (see /account)."""
+    return invitee_service.verify_phone(token, payload.phone, payload.code, payload.timezone,
+                                        payload.texts_opt_in, payload.host_updates_opt_in, db)
+
+
+@router.post("/api/invite/{token}/account", response_model=AuthResponse,
+             dependencies=[Depends(rate_limit(max_requests=10, window_seconds=60))])
+def save_to_account(token: str, payload: InviteeAccountPayload, response: Response, db: Session = Depends(get_db)):
+    """After verifying, the invitee chose to save this response to an account (new or existing) and is signed in."""
+    user = invitee_service.save_to_account(token, payload.account_claim, db)
+    session_token, expires_at = auth_service.start_session(user, keep_signed_in=True, db=db)
+    return _signed_in(response, user, session_token, expires_at, persistent=True)
 
 
 @router.post("/api/events/{event_id}/updates", response_model=HostUpdateOut,

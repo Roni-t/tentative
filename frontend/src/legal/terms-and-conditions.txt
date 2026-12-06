@@ -3,14 +3,14 @@ TENTATIVE TERMS AND CONDITIONS
 Effective date: 11/27/2026
 Last updated: 12/06/2026
 
-These Terms and Conditions ("Terms") govern your use of the Tentative website and web application at https://tentative-frontend.onrender.com/ (the "Service"), operated by the Tentative team ("Tentative," "we," "us," or "our"). By creating an account, creating or responding to an event, or otherwise using the Service, you agree to these Terms and to our Privacy Policy. If you do not agree, do not use the Service.
+These Terms and Conditions ("Terms") govern your use of the Tentative website and web application at https://tentative-frontend.onrender.com/ (the "Service"), operated by Kaelan Nguyen ("Tentative," "we," "us," or "our"). By creating an account, creating or responding to an event, or otherwise using the Service, you agree to these Terms and to our Privacy Policy. If you do not agree, do not use the Service.
 
 
 1. ABOUT THE SERVICE
 
 Tentative helps groups find a time to meet. A host creates an event proposal with candidate dates and a time window and shares it with invitees. Invitees mark their availability, and the host reviews the combined availability heatmap and finalizes a time. After the time is finalized, invitees RSVP. Tentative can send verification codes, reminders, and event updates by text message, and you can import a calendar file to pre-fill your availability.
 
-Tentative is a student project developed by Computer Science students at The University of Texas at Dallas. It is not an official product or service of The University of Texas at Dallas, and the University is not responsible for it.
+Tentative is operated by Kaelan Nguyen as a student project developed with Computer Science students at The University of Texas at Dallas. It is not an official product or service of The University of Texas at Dallas, and the University is not responsible for it.
 
 
 2. ELIGIBILITY
@@ -22,7 +22,7 @@ You must be at least 13 years old to use the Service. If you are under 18, you m
 
 3.1 Accounts. Hosts must create an account using their name and a mobile phone number they own or are authorized to use. We verify your number with a one-time code sent by text message.
 
-3.2 Invitee and guest access. Invitees may respond through their personal link, and guests through an event's group link, without creating an account. If you verify your phone number while responding, we create an account for you or link the response to your existing account.
+3.2 Invitee and guest access. Invitees may respond through their personal link, and guests through an event's group link, without creating an account. Verifying your phone number while responding saves it for texts about that event; we ask before creating an account or adding the response to an account you already have.
 
 3.3 Your responsibilities. You agree to provide accurate information, to keep it up to date, and to keep control of your phone number and devices. You are responsible for activity that happens under your account. You may hold only one account; duplicate accounts may be removed. Tell us right away at kxn210043@utdallas.edu if you believe your account has been accessed without permission.
 
@@ -42,9 +42,16 @@ You must be at least 13 years old to use the Service. If you are under 18, you m
 
 5. TEXT MESSAGES
 
-By providing your phone number, you agree to receive text messages from Tentative related to your account and events, including verification codes, the finalized time with an RSVP link, deadline reminders, host updates, cancellation notices, and, for hosts, a notice that all invitees have responded. These messages are transactional and related to your use of the Service; we do not send marketing texts.
+You agree to receive event texts from Tentative only by checking an SMS box: the box on an event's response page when you verify your number, or the box on the signup page. The boxes start unchecked, are separate from agreeing to these Terms, and are not required to use the Service. Verification codes are sent whenever you ask for one. With your agreement we may send:
 
-Message frequency varies with your event activity. Message and data rates may apply. Reply STOP to opt out of event texts or HELP for help. Carriers are not liable for delayed or undelivered messages. We do not guarantee that any message will be delivered or received on time.
+- Verification codes to create an account, log in, or verify your number when you respond to an event. These are sent whenever you ask for one.
+- For events you're invited to, if you checked the box agreeing to texts (when you verified your number on an event, or when you created an account): reminders to respond before a deadline, the final time with a link to add it to your calendar and RSVP, cancellations, and changes to the time or location.
+- Updates a host sends about an event, only if you also checked the box to get updates from the host. The host reviews each update before it is sent.
+- For hosts who checked the box at signup: alerts about events you host, such as new responses and a notice that all invitees have responded.
+
+These messages are transactional and related to your use of the Service; we do not send marketing texts.
+
+Msg frequency varies with your event activity. Msg & data rates may apply. Reply **HELP** for help or **STOP** to opt out at any time, and START to opt back in. For help, email kxn210043@utdallas.edu or visit https://tentative-frontend.onrender.com. Our Privacy Policy is at https://tentative-frontend.onrender.com/privacy. Carriers are not liable for delayed or undelivered messages. We do not guarantee that any message will be delivered or received on time.
 
 
 6. CALENDAR IMPORT

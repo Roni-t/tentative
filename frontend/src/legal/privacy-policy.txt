@@ -10,7 +10,7 @@ By using the Service, you agree to the practices described in this Privacy Polic
 
 1. WHO WE ARE
 
-Tentative is a student project developed by a team of Computer Science students at The University of Texas at Dallas. Tentative is not an official product or service of The University of Texas at Dallas.
+Tentative is operated by Kaelan Nguyen. It is a student project developed with a team of Computer Science students at The University of Texas at Dallas, and is not an official product or service of The University of Texas at Dallas.
 
 Contact: kxn210043@utdallas.edu
 
@@ -20,7 +20,7 @@ Contact: kxn210043@utdallas.edu
 2.1 Information you give us
 
 - Account information. To create an account, you provide your name and mobile phone number. Accounts are required for hosts and optional for invitees.
-- Invitee information. A host adds invitees by name. Each invitee gets a personal link that lets them respond without signing in. If you respond and choose to verify your phone number, we create an account for you, or link the response to your existing account, so you can get event texts.
+- Invitee information. A host adds invitees by name. Each invitee gets a personal link that lets them respond without signing in. If you choose to verify your phone number to get texts about the event, we save it with your response. Verifying does not create an account: we ask first, and only if you say yes do we create one or add the response to the account you already have.
 - Guest information. If you respond through an event's group link without an account, you provide a display name.
 - Event information. If you host an event, we collect what you enter: title, description, candidate dates, daily time window, time zone, response deadline, location or meeting link, capacity limit, recurrence settings, co-hosts, invitee names, and whether to hide event details from invitees.
 - Availability and responses. The time slots you mark as available, your RSVP status (going, maybe, not going), and any changes you make to them.
@@ -92,20 +92,18 @@ If Tentative is transferred to a new maintainer or organization, information may
 
 5. TEXT MESSAGES (SMS)
 
-We send text messages to the phone number you provide for:
+Event texts go only to phone numbers that were verified with a code and whose owner checked a box agreeing to texts. Those boxes start unchecked and are separate from agreeing to our Terms; you can use Tentative without them. We may send:
 
-- Verification codes to create an account, sign in, or verify your number when you respond to an event.
-- The finalized event time, with a link to RSVP.
-- Reminders to respond before a response deadline.
-- Updates a host chooses to send to invitees, which the host reviews before sending.
-- Cancellation notices.
-- For hosts: a notice that all invitees have responded.
+- Verification codes to create an account, log in, or verify your number when you respond to an event. These are sent whenever you ask for one.
+- For events you're invited to, if you checked the box agreeing to texts (when you verified your number on an event, or when you created an account): reminders to respond before a deadline, the final time with a link to add it to your calendar and RSVP, cancellations, and changes to the time or location.
+- Updates a host sends about an event, only if you also checked the box to get updates from the host. The host reviews each update before it is sent.
+- For hosts who checked the box at signup: alerts about events you host, such as new responses and a notice that all invitees have responded.
 
-Hosts send invitations themselves by sharing links, so Tentative does not text you an invitation. Texts go only to people who have verified their phone number.
+Hosts send invitations themselves by sharing links, so Tentative does not text you an invitation.
 
-Message frequency varies with your event activity. Message and data rates may apply. Reply STOP to any message to opt out of event texts, or HELP for help. Verification codes are needed to sign in, so opting out of all texts may prevent you from logging in.
+Msg frequency varies with your event activity. Msg & data rates may apply. Reply **HELP** for help or **STOP** to opt out at any time, and START to opt back in. For help, email kxn210043@utdallas.edu or visit https://tentative-frontend.onrender.com. Our Privacy Policy is at https://tentative-frontend.onrender.com/privacy. Verification codes are needed to log in, so if you opt out of all texts you may not be able to log in.
 
-We do not share your phone number or SMS opt-in consent with third parties for their marketing purposes.
+We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.
 
 
 6. CALENDAR DATA
@@ -129,6 +127,7 @@ We use reasonable measures to protect your information, including encrypting pho
 - Event data, including invitees, availability, RSVPs, and change history, is kept while the event exists. When a host deletes an event, its data is removed from our database. A canceled event is kept so invitees can see that it was canceled.
 - Guest responses are kept for as long as the event they belong to exists.
 - Imported calendar files are not kept at all.
+- Your SMS choices (the boxes you checked, and any STOP reply) are kept so we can honor them, stored under a one-way hash of your number rather than the number itself.
 - Server logs are kept only as long as our hosting provider keeps them.
 
 
@@ -138,7 +137,7 @@ You can:
 
 - View and edit your name and response details in the app.
 - Change your availability until the host finalizes a time, and change your RSVP until the event starts.
-- Opt out of event text messages by replying STOP.
+- Opt out of event text messages by replying STOP, and opt back in by replying START.
 - Delete your account by emailing kxn210043@utdallas.edu.
 - As a host, remove invitees from your event, or delete the event.
 

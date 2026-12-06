@@ -106,10 +106,10 @@ class ApiClient {
     });
   }
 
-  async registerVerify(name: string, phone: string, code: string) {
+  async registerVerify(name: string, phone: string, code: string, smsOptIn = false) {
     const data = await this.request<AuthResponse>('/auth/register/verify', {
       method: 'POST',
-      body: JSON.stringify({ name, phone, code }),
+      body: JSON.stringify({ name, phone, code, sms_opt_in: smsOptIn }),
     });
     return data;
   }
@@ -269,10 +269,22 @@ class ApiClient {
     });
   }
 
-  async verifyInviteePhone(token: string, phone: string, code: string) {
-    return this.request<{ message: string; account_created: boolean }>(`/invite/${token}/phone/verify`, {
+  // DEV-185: the texts box is required, the host-updates box is optional. No account is made here.
+  async verifyInviteePhone(token: string, phone: string, code: string, textsOptIn: boolean, hostUpdatesOptIn: boolean) {
+    return this.request<{ message: string; has_account: boolean; account_claim: string }>(
+      `/invite/${token}/phone/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ phone, code, texts_opt_in: textsOptIn, host_updates_opt_in: hostUpdatesOptIn }),
+      }
+    );
+  }
+
+  // They said yes to saving this response to an account (new or existing). Signs them in by cookie.
+  async saveInviteeToAccount(token: string, accountClaim: string) {
+    return this.request<AuthResponse>(`/invite/${token}/account`, {
       method: 'POST',
-      body: JSON.stringify({ phone, code }),
+      body: JSON.stringify({ account_claim: accountClaim }),
     });
   }
 

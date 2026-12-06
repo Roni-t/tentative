@@ -132,8 +132,8 @@ def test_my_rsvp_finds_the_invitee_from_their_saved_token(client, host):
 
 def test_my_rsvp_finds_a_logged_in_invitee(client, host):
     event = create_event(client, host)
-    sam = add_invitee(client, host, event["id"], "Sam", phone="+14695550166")
-    # verifying the number on the invite made the account, so log in with it
+    sam = add_invitee(client, host, event["id"], "Sam", phone="+14695550166", account=True)
+    # they saved the response to an account after verifying, so log in with it
     member = {"Authorization": f"Bearer {login_user(client, phone="+14695550166")["token"]}"}
     client.cookies.clear()
     assert my_rsvp(client, event, headers=member).json()["token"] == sam["response_token"]
