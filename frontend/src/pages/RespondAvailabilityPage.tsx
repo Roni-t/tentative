@@ -24,6 +24,9 @@ export const RespondAvailabilityPage: React.FC = () => {
   const [selectedSlots, setSelectedSlots] = useState<TimeSlot[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [savedToken, setSavedToken] = useState<string | null>(null);
+  // On the group link: the name this browser already answered as. Anyone else on the same phone (or in
+  // another incognito window) would otherwise edit that answer instead of adding their own (DEV-183).
+  const [answeredAs, setAnsweredAs] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -44,6 +47,11 @@ export const RespondAvailabilityPage: React.FC = () => {
         // Preload any existing slots for this edit token
         const existingSlots = await api.getMyAvailability(ev.id, inviteToken);
         setSelectedSlots(existingSlots);
+        if (token && !inviteToken && api.getEditToken(ev.id) && existingSlots.length > 0) {
+          const name = api.getEditName(ev.id) || '';
+          setAnsweredAs(name);
+          if (name) setParticipantName(name);
+        }
       } catch (err: any) {
         if (err.status === 410) {
           navigate('/expired');
@@ -62,6 +70,15 @@ export const RespondAvailabilityPage: React.FC = () => {
       setParticipantName(user.name);
     }
   }, [user]);
+
+  // Start a new answer on this device and leave the earlier person's answer as it is
+  const answerAsSomeoneElse = () => {
+    if (!event) return;
+    api.setEditToken(event.id, null);
+    setSelectedSlots([]);
+    setParticipantName('');
+    setAnsweredAs(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,6 +157,28 @@ export const RespondAvailabilityPage: React.FC = () => {
 
       {/* Participant Form */}
       <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+        {/* Logged-in people are known by their account, so this is only for guests */}
+        {answeredAs !== null && !user && (
+          <div className="glass-panel px-5 py-4 rounded-3xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-zinc-300">
+              {answeredAs ? (
+                <>
+                  This device already answered as <span className="font-semibold text-white">{answeredAs}</span>. Saving
+                  will update that answer.
+                </>
+              ) : (
+                'This device already answered. Saving will update that answer.'
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={answerAsSomeoneElse}
+              className="shrink-0 px-4 py-2 rounded-full text-xs font-semibold text-white glass-card hover:bg-white/10 cursor-pointer"
+            >
+              {answeredAs ? `I'm not ${answeredAs}` : "I'm someone else"}
+            </button>
+          </div>
+        )}
         <div className="glass-panel p-6 rounded-3xl border border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="w-full sm:max-w-xs space-y-1">
             <label className="block text-xs font-semibold text-zinc-300">
