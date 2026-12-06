@@ -64,6 +64,26 @@ body {
     0 16px 40px -16px rgba(0, 0, 0, 0.9);
 }
 
+/* Date and time pickers on iPhone (DEV-178). iOS Safari (and every iPhone browser, which all use its engine)
+   draws these as native controls with their own minimum width, ignoring width: 100%, so they spill out of
+   their column. Let them shrink like a text box, and keep an empty one from collapsing. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}
+
 /* Selected navbar item: a clear liquid-glass lens sliding inside the bar (DEV-174).
    Mostly see-through, with a bright top edge and softer bottom edge like iOS 26 glass. */
 .glass-pill-active {
