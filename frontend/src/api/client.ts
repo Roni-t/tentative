@@ -1,4 +1,4 @@
-import type { AuthResponse, CodeSentResponse, DevSmsNotice, Guest, HostUpdateResult, Invitee, RsvpPage, RsvpStatus, User } from '../types';
+import type { AuthResponse, CodeSentResponse, DevSmsNotice, Guest, HostUpdateResult, Invitee, RsvpPage, RsvpStatus, TimeSlot, User } from '../types';
 
 const API_BASE = '/api';
 
@@ -178,6 +178,14 @@ class ApiClient {
 
   async getChangelog(id: number | string) {
     return this.request<any[]>(`/events/${id}/changelog`);
+  }
+
+  // NF-10 Import availability from an external calendar file (Reese); used for DEV-179
+  async importCalendar(eventId: number | string, icsText: string) {
+    return this.request<{ busy_events_found: number; total_slots: number; free_slots: TimeSlot[] }>(
+      `/events/${eventId}/availability/import-ics`,
+      { method: 'POST', body: JSON.stringify({ ics_text: icsText }) },
+    );
   }
 
   async getGoogleCalendarUrl(id: number | string) {
