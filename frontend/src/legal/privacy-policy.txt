@@ -1,7 +1,7 @@
 TENTATIVE PRIVACY POLICY
 
 Effective date: 11/27/2026
-Last updated: 11/27/2026
+Last updated: 12/06/2026
 
 This Privacy Policy explains how Tentative ("Tentative," "we," "us," or "our") collects, uses, shares, and protects information when you use the Tentative website and web application at https://tentative-frontend.onrender.com/ (the "Service"). Tentative is a group scheduling tool: a host creates an event proposal, invitees share when they are available within a time window, and the host picks a final time from the combined availability.
 
@@ -20,29 +20,23 @@ Contact: kxn210043@utdallas.edu
 2.1 Information you give us
 
 - Account information. To create an account, you provide your name and mobile phone number. Accounts are required for hosts and optional for invitees.
-- Guest information. If you respond to an event without an account, you provide a display name and, if you choose, a phone number for event notifications.
-- Event information. If you host an event, we collect what you enter: title, description, category, candidate dates, daily time window, response deadline, location or meeting link, capacity limit, recurrence settings, co-hosts, groups, and invitees.
-- Availability and responses. The time slots you mark as available or unavailable, your RSVP status (going, maybe, declined), and any changes you make to them.
-- Polls. Votes you cast in event polls.
-- Communications with us. Bug reports, feedback, and support requests you send us.
+- Invitee information. A host adds invitees by name. Each invitee gets a personal link that lets them respond without signing in. If you respond and choose to verify your phone number, we create an account for you, or link the response to your existing account, so you can get event texts.
+- Guest information. If you respond through an event's group link without an account, you provide a display name.
+- Event information. If you host an event, we collect what you enter: title, description, candidate dates, daily time window, time zone, response deadline, location or meeting link, capacity limit, recurrence settings, co-hosts, invitee names, and whether to hide event details from invitees.
+- Availability and responses. The time slots you mark as available, your RSVP status (going, maybe, not going), and any changes you make to them.
+- Communications with us. Bug reports and feedback you send us.
 
-2.2 Information from connected calendars (optional)
+2.2 Calendar files you import (optional)
 
-If you choose to connect a Google or Microsoft Outlook calendar to auto-fill your availability, we request read-only access to your free/busy information only. We use it to mark time slots as available or unavailable on your response. We do not request or store the titles, descriptions, locations, attendees, or other details of your calendar events, and other participants never see them. Other participants see only whether you are available in a given time slot.
+If you choose to import a calendar file (.ics) to pre-fill your availability, we read the file in memory only to find the times you are busy within the event's dates. We use only the start and end times of your calendar entries. We do not store the file, and we do not keep the titles, descriptions, locations, attendees, or other details of your calendar entries. Other participants see only whether you are available in a given time slot. You can review and change the pre-filled slots before you submit.
 
-If you set up CalDAV synchronization, you provide a CalDAV server address, username, and app-specific password. We use these only to sync Tentative events with the calendar you configured, and we store the password in encrypted form.
-
-If you choose to add a finalized event to a connected calendar, we write that single event to your calendar on your request.
+Tentative does not connect to your Google, Microsoft, or other online calendar accounts.
 
 2.3 Information collected automatically
 
 - Log and device information, such as IP address, browser type, device type, operating system, pages visited, and timestamps.
-- Session information. We use a session token (stored in your browser) to keep you signed in.
-- Security and abuse-prevention data, such as request counts used by our rate limiter to block spam and excessive invites or text messages.
-
-2.4 Location information
-
-If you use the "filter events by distance" feature, we use the location you enter or, with your browser's permission, your device's approximate location, to show nearby events. We do not track your location in the background.
+- Session information. We use a session token, stored in a cookie and in your browser, to keep you signed in. If you respond through a personal or group link, your browser also stores a token that lets you edit your response later.
+- Security and abuse-prevention data, such as request counts used by our rate limiter to block spam and excessive verification texts.
 
 
 3. HOW WE USE INFORMATION
@@ -50,12 +44,11 @@ If you use the "filter events by distance" feature, we use the location you ente
 We use information to:
 
 - Create and secure your account, including verifying your phone number with one-time codes sent by text message.
-- Run the core scheduling features: collecting availability, building the availability heatmap, handling RSVPs, and letting hosts finalize a time.
-- Send text messages and in-app notifications related to events you host or are invited to (see Section 5).
-- Show change history and activity on an event page.
-- Generate calendar files (.ics) that you request.
+- Run the core scheduling features: collecting availability, building the availability heatmap, letting hosts finalize a time, and handling RSVPs.
+- Send text messages related to events you host or are invited to (see Section 5).
+- Show an event's change history to its host and co-hosts.
+- Generate calendar files (.ics) and "add to Google Calendar" links that you request.
 - Prevent fraud, spam, and abuse, enforce our Terms and Conditions, and keep the Service secure.
-- Back up event data so it can be restored after a failure.
 - Fix bugs, troubleshoot, and improve the Service.
 - Comply with legal obligations.
 
@@ -68,20 +61,25 @@ We do not sell your personal information. We do not share your personal informat
 
 Tentative is a shared tool, so some of your information is visible to other people in the events you join:
 
-- The host and any co-hosts can see invitees' names, availability, RSVP status, and poll votes.
-- Other invitees may see participant names, the availability heatmap, which participants are available in a selected time slot, and the event's change history.
+- The host and any co-hosts can see invitees' names, availability, response status, RSVP status, and the event's change history.
+- Other invitees can see the guest list (names and response or RSVP status only), the availability heatmap, and which participants are available in a selected time slot.
 - Participants never see your phone number unless you share it yourself.
-- Hosts can hide some event details from invitees (for example, for a surprise party).
+- Hosts can hide some event details from invitees until the time is finalized (for example, for a surprise party).
 
-Anyone who has an event's share link can open that event and respond to it. A share link stops working at the event's response deadline, or 30 days after it was created if there is no deadline.
+Links work like keys:
+
+- Anyone who has an event's group link can open that event and respond to it. A group link stops working at the event's response deadline, or 30 days after it was created if there is no deadline.
+- Anyone who has an invitee's personal link or RSVP link can respond as that invitee, so do not forward your personal links. If a host removes an invitee, that invitee's links stop working.
+- Hosts can show links as QR codes. Anyone who scans the code gets the same access as the link.
 
 4.2 With service providers
 
 We share information with vendors who help us run the Service, only as needed for them to perform services for us, including:
 
-- SMS provider: Twilio, to deliver verification codes and event text messages.
+- SMS provider: Twilio, to send and check verification codes and to deliver event text messages.
 - Hosting and database provider: Render.
-- Calendar providers: Google and Microsoft, when you choose to connect a calendar; and your CalDAV server, if you configure one.
+
+If you open an "add to Google Calendar" link, the event's title, time, location, and description are sent to Google so it can create the calendar entry. Google's own privacy policy applies to that.
 
 4.3 For legal reasons and safety
 
@@ -96,41 +94,42 @@ If Tentative is transferred to a new maintainer or organization, information may
 
 We send text messages to the phone number you provide for:
 
-- Account verification and login codes.
-- Event invitations and updates sent by a host.
-- Reminders, such as a reminder to respond before a deadline.
-- Host notices, such as a notice that all invitees have responded and the event is ready to finalize.
-- Finalization and cancellation notices.
+- Verification codes to create an account, sign in, or verify your number when you respond to an event.
+- The finalized event time, with a link to RSVP.
+- Reminders to respond before a response deadline.
+- Updates a host chooses to send to invitees, which the host reviews before sending.
+- Cancellation notices.
+- For hosts: a notice that all invitees have responded.
 
-Message frequency varies with your event activity. Message and data rates may apply. Reply STOP to any message to opt out of event texts, or HELP for help. You can also turn off texts in your account settings. If you opt out, you may still see updates in the app's activity feed. Verification codes are needed to sign in, so opting out of all texts may prevent you from logging in.
+Hosts send invitations themselves by sharing links, so Tentative does not text you an invitation. Texts go only to people who have verified their phone number.
+
+Message frequency varies with your event activity. Message and data rates may apply. Reply STOP to any message to opt out of event texts, or HELP for help. Verification codes are needed to sign in, so opting out of all texts may prevent you from logging in.
 
 We do not share your phone number or SMS opt-in consent with third parties for their marketing purposes.
 
 
-6. GOOGLE AND MICROSOFT DATA
+6. CALENDAR DATA
 
-Tentative's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.
-
-Specifically, we use Google and Microsoft calendar data only to provide the availability auto-fill and calendar features you turn on. We do not use this data for advertising, do not sell it, do not use it to train artificial intelligence or machine learning models, and do not allow humans to read it, except with your consent, for security purposes, or to comply with law. You can disconnect a calendar at any time in your Tentative settings, or by revoking access from your Google Account (https://myaccount.google.com/permissions) or Microsoft account.
+Tentative does not access Google, Microsoft, or other online calendar accounts. Calendar data reaches us only when you import a calendar file yourself (see Section 2.2). We use it only to pre-fill your availability, and we do not store it, sell it, use it for advertising, or use it to train artificial intelligence or machine learning models.
 
 
 7. COOKIES AND LOCAL STORAGE
 
-We use cookies and browser storage that are necessary to sign you in, keep your session secure, and remember basic preferences. We do not use advertising or cross-site tracking cookies. You can block cookies in your browser settings, but parts of the Service, such as signing in, may not work.
+We use cookies and browser storage that are necessary to sign you in, keep your session secure, let you edit a response you sent through a link, and remember basic preferences. We do not use advertising or cross-site tracking cookies. You can block cookies in your browser settings, but parts of the Service, such as signing in, may not work.
 
 
 8. DATA SECURITY
 
-We use reasonable measures to protect your information, including encrypting phone numbers and stored calendar credentials in our database, using HTTPS for data in transit, rate-limiting requests, restricting administrative access, and making permission checks so that, for example, only a host or co-host can finalize an event. No method of transmission or storage is completely secure, and we cannot guarantee absolute security.
+We use reasonable measures to protect your information, including encrypting phone numbers in our database, using HTTPS for data in transit, rate-limiting requests, restricting administrative access, disabling links of removed invitees, and making permission checks so that, for example, only a host or co-host can finalize an event. No method of transmission or storage is completely secure, and we cannot guarantee absolute security.
 
 
 9. DATA RETENTION
 
 - Account information is kept while your account is active and deleted within 30 days after you delete your account, except where we must keep it for legal, security, or fraud-prevention reasons.
-- Event data, including availability, RSVPs, and change history, is kept while the event exists. When a host deletes or cancels an event, its data is removed from our active database. Backups containing it are overwritten on a rolling basis within 30 days.
+- Event data, including invitees, availability, RSVPs, and change history, is kept while the event exists. When a host deletes an event, its data is removed from our database. A canceled event is kept so invitees can see that it was canceled.
 - Guest responses are kept for as long as the event they belong to exists.
-- Server logs are kept for up to 90 days.
-- Calendar access tokens are deleted when you disconnect a calendar or delete your account.
+- Imported calendar files are not kept at all.
+- Server logs are kept only as long as our hosting provider keeps them.
 
 
 10. YOUR CHOICES AND RIGHTS
@@ -138,10 +137,10 @@ We use reasonable measures to protect your information, including encrypting pho
 You can:
 
 - View and edit your name and response details in the app.
-- Change or withdraw your availability and RSVP before an event starts.
-- Disconnect a connected calendar at any time.
-- Opt out of event text messages by replying STOP or using your settings.
-- Delete your account in your settings or by emailing kxn210043@utdallas.edu.
+- Change your availability until the host finalizes a time, and change your RSVP until the event starts.
+- Opt out of event text messages by replying STOP.
+- Delete your account by emailing kxn210043@utdallas.edu.
+- As a host, remove invitees from your event, or delete the event.
 
 Depending on where you live, you may have additional rights, such as the right to access, correct, delete, or receive a copy of your personal information, or to appeal a decision we make about your request. To exercise these rights, contact us at kxn210043@utdallas.edu. We will verify your request, generally by confirming control of your phone number, and respond within the time required by applicable law. We will not discriminate against you for exercising your rights.
 
