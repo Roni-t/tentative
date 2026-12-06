@@ -8,23 +8,24 @@ import { PlusCircle, Calendar, Users, Sparkles } from 'lucide-react';
 
 export const MyEventsPage: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
-  const [events, setEvents] = useState<Event[]>([]);
+  const [hosting, setHosting] = useState<Event[]>([]);
+  const [attending, setAttending] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'hosted' | 'cohosted'>('hosted');
+  // "Hosting" covers events you host or co-host; "Attending" is events you're invited to (DEV-175)
+  const [activeTab, setActiveTab] = useState<'hosting' | 'attending'>('hosting');
 
   useEffect(() => {
     if (authLoading || !user) return; // RequireAuth sends logged-out visitors to login
     setLoading(true);
-    api
-      .listEvents()
-      .then(setEvents)
-      .catch(() => setEvents([]))
+    Promise.all([api.listEvents().catch(() => []), api.listAttendingEvents().catch(() => [])])
+      .then(([mine, invited]) => {
+        setHosting(mine);
+        setAttending(invited);
+      })
       .finally(() => setLoading(false));
   }, [user, authLoading]);
 
-  const hostedEvents = events.filter((e) => e.created_by_id === user?.id);
-  const cohostedEvents = events.filter((e) => e.created_by_id !== user?.id);
-  const displayedEvents = activeTab === 'hosted' ? hostedEvents : cohostedEvents;
+  const displayedEvents = activeTab === 'hosting' ? hosting : attending;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -32,7 +33,7 @@ export const MyEventsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold text-white tracking-tight">My Events</h1>
-          <p className="text-xs text-slate-400 mt-1">All the events you host or help host</p>
+          <p className="text-xs text-slate-400 mt-1">Events you host, help host, or are invited to</p>
         </div>
         <motion.div whileHover={{ scale: 1.04, y: -2 }} whileTap={{ scale: 0.96 }}>
           <Link
@@ -48,35 +49,35 @@ export const MyEventsPage: React.FC = () => {
       {/* Tabs with animated layout pill */}
       <div className="flex items-center space-x-2 border-b border-white/10 pb-3">
         <button
-          onClick={() => setActiveTab('hosted')}
+          onClick={() => setActiveTab('hosting')}
           className={`relative px-4 py-2 rounded-2xl text-xs font-semibold transition-colors z-10 cursor-pointer ${
-            activeTab === 'hosted' ? 'text-white' : 'text-slate-400 hover:text-white'
+            activeTab === 'hosting' ? 'text-white' : 'text-slate-400 hover:text-white'
           }`}
         >
-          {activeTab === 'hosted' && (
+          {activeTab === 'hosting' && (
             <motion.div
               layoutId="events-tab-pill"
               className="absolute inset-0 bg-white/15 rounded-2xl border border-white/20 shadow-sm -z-10"
               transition={{ type: 'spring', stiffness: 400, damping: 28 }}
             />
           )}
-          <span>Hosted by You ({hostedEvents.length})</span>
+          <span>Hosting ({hosting.length})</span>
         </button>
 
         <button
-          onClick={() => setActiveTab('cohosted')}
+          onClick={() => setActiveTab('attending')}
           className={`relative px-4 py-2 rounded-2xl text-xs font-semibold transition-colors z-10 cursor-pointer ${
-            activeTab === 'cohosted' ? 'text-white' : 'text-slate-400 hover:text-white'
+            activeTab === 'attending' ? 'text-white' : 'text-slate-400 hover:text-white'
           }`}
         >
-          {activeTab === 'cohosted' && (
+          {activeTab === 'attending' && (
             <motion.div
               layoutId="events-tab-pill"
               className="absolute inset-0 bg-white/15 rounded-2xl border border-white/20 shadow-sm -z-10"
               transition={{ type: 'spring', stiffness: 400, damping: 28 }}
             />
           )}
-          <span>Co-Hosted ({cohostedEvents.length})</span>
+          <span>Attending ({attending.length})</span>
         </button>
       </div>
 
@@ -96,11 +97,11 @@ export const MyEventsPage: React.FC = () => {
           <Calendar className="w-12 h-12 text-slate-600 mx-auto" />
           <h3 className="text-lg font-bold text-white">No events found</h3>
           <p className="text-xs text-slate-400">
-            {activeTab === 'hosted'
+            {activeTab === 'hosting'
               ? "You haven't created any events yet."
-              : "You are not a co-host on any events."}
+              : "Events you're invited to show up here after you respond while logged in, or verify your number on your invite."}
           </p>
-          {activeTab === 'hosted' && (
+          {activeTab === 'hosting' && (
             <Link
               to="/create"
               className="inline-flex px-5 py-2.5 rounded-full text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/10 transition-colors"
@@ -139,6 +140,7 @@ export const MyEventsPage: React.FC = () => {
                     >
                       {ev.status}
                     </span>
+                    {ev.is_cohost && <span className="text-[10px] text-zinc-400">Co-host</span>}
                     <span className="text-[11px] text-zinc-500 font-mono">
                       {ev.candidate_dates?.length || 0} {ev.candidate_dates?.length === 1 ? 'day' : 'days'}
                     </span>

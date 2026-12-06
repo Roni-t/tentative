@@ -64,13 +64,13 @@ export const Navbar: React.FC = () => {
                 key={to}
                 to={to}
                 className={`relative px-4 py-1.5 rounded-full text-sm max-sm:px-2.5 max-sm:text-[13px] max-[359px]:px-2 max-[359px]:text-xs transition-colors duration-300 ${
-                  active ? 'text-black' : 'text-zinc-400 hover:text-white'
+                  active ? 'text-white' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="nav-pill"
-                    className="absolute inset-0 rounded-full bg-zinc-100"
+                    className="absolute inset-0 rounded-full glass-pill-active"
                     transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                   />
                 )}

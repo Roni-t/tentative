@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.adapters.scheduler import start_scheduler_task
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, add_missing_columns
 from app.routers import (
     admin_router,
     auth_router,
@@ -15,6 +15,7 @@ from app.routers import (
     invitees_router,
     rsvp_router,
     share_router,
+    sms_router,
 )
 from app.seed import seed_database
 
@@ -27,6 +28,9 @@ async def lifespan(app: FastAPI):
     settings.require_sms_settings()
     logger.info("Creating database tables")
     Base.metadata.create_all(bind=engine)
+    added = add_missing_columns()
+    if added:
+        logger.info(f"Added columns: {', '.join(added)}")
 
     if settings.SEED_ON_STARTUP:
         db = SessionLocal()
@@ -76,6 +80,7 @@ app.include_router(rsvp_router)
 app.include_router(admin_router)
 app.include_router(bug_reports_router)
 app.include_router(invitees_router)
+app.include_router(sms_router)
 
 
 @app.get("/api/health")

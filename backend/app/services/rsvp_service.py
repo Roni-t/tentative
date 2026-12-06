@@ -15,7 +15,8 @@ from app.models.invitee import Invitee
 from app.models.user import User
 from app.schemas.rsvp import RsvpPage
 from app.services.event_service import event_service
-from app.services.notification_service import notification_service
+from app.services.invitee_service import invitee_service
+from app.services.messaging_service import messaging_service
 
 STATUSES = ("going", "maybe", "not_going")
 
@@ -59,6 +60,7 @@ class RsvpService:
             closed_reason=reason,
             capacity_limit=event.capacity_limit,
             spots_left=spots_left,
+            can_add_to_calendar=event.status == "finalized" and event.finalized_start_time is not None,
         )
 
     def submit(self, token: str, new_status: str, db: Session) -> RsvpPage:
@@ -88,24 +90,18 @@ class RsvpService:
 
         if changed:
             label = {"going": "going", "maybe": "maybe", "not_going": "not going"}[new_status]
-            notification_service.notify_host(
-                event=event, message=f'{invitee.name} RSVPed "{label}" for "{event.title}".',
-                notification_type="rsvp_update", db=db,
-            )
+            # Logged for the host, never texted: there is no registered text for a single RSVP change
+            host = event.creator
+            messaging_service.log_only(f'{invitee.name} RSVPed "{label}" for "{event.title}".', "rsvp_update", db,
+                                       recipient=host.name if host else "host", event=event,
+                                       user_id=host.id if host else None)
         return self.get_page(token, db)
 
 
     def my_token(self, event_id: int, token: Optional[str], user: Optional[User], db: Session) -> Optional[str]:
         """The viewer's RSVP token on this event: the personal token saved in their browser, or their account's invitee row."""
-        if token:
-            mine = db.query(Invitee).filter(Invitee.event_id == event_id, Invitee.response_token == token).first()
-            if mine:
-                return mine.response_token
-        if user:
-            mine = db.query(Invitee).filter(Invitee.event_id == event_id, Invitee.phone_hash == user.phone_hash).first()
-            if mine:
-                return mine.response_token
-        return None
+        mine = invitee_service.viewer_invitee(event_id, token, user, db)
+        return mine.response_token if mine else None
 
 
 rsvp_service = RsvpService()

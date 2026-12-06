@@ -10,6 +10,7 @@ import { DevSmsBanner } from '../components/DevSmsBanner';
 import { CodeEntry } from '../components/auth/CodeEntry';
 import { AuthOutcome, Outcome } from '../components/auth/AuthOutcome';
 import { LegalNote, PrivacyLink, TermsLink } from '../components/LegalLinks';
+import { SmsConsentBox, SmsDisclosure } from '../components/SmsConsent';
 import { User, Phone, ArrowRight, Lock } from 'lucide-react';
 
 const inputClass =
@@ -35,6 +36,8 @@ export const CreateAccountPage: React.FC = () => {
   const [resending, setResending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [codeRejected, setCodeRejected] = useState(false);
+  // DEV-186: separate, unchecked SMS box. Login codes are texted either way.
+  const [smsOptIn, setSmsOptIn] = useState(false);
 
   const { register, pollDevCode, clearDevNotice } = useAuth();
   const { showToast } = useToast();
@@ -90,7 +93,7 @@ export const CreateAccountPage: React.FC = () => {
     setOutcome(null);
     setLoading(true);
     try {
-      const user = await register(name, phone, code);
+      const user = await register(name, phone, code, smsOptIn);
       showToast(`You're all set, ${user.name}!`, 'success');
       navigate(afterAuthPath(next));
     } catch (err: any) {
@@ -193,8 +196,16 @@ export const CreateAccountPage: React.FC = () => {
                   </div>
                   <LegalNote id="phone-privacy" className="mt-1.5">
                     By creating an account, you agree to the <TermsLink /> and <PrivacyLink>Privacy Policy</PrivacyLink>.
-                    Msg &amp; data rates may apply.
+                    We text you a code to log in.
                   </LegalNote>
+                </div>
+
+                <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                  <SmsConsentBox id="sms-opt-in" checked={smsOptIn} onChange={setSmsOptIn}>
+                    Text me about my events on Tentative: alerts for events I host (new responses, all responses in)
+                    and events I&apos;m invited to (response reminders, final times, cancellations and changes).
+                  </SmsConsentBox>
+                  <SmsDisclosure className="pl-[26px]" />
                 </div>
 
                 <button type="submit" disabled={loading} className={primaryButton}>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CalendarClock, MapPin } from 'lucide-react';
+import { CalendarClock, Download, ExternalLink, MapPin } from 'lucide-react';
 import { api } from '../api/client';
 import { RsvpPage as RsvpInfo, RsvpStatus } from '../types';
 import { useToast } from '../context/ToastContext';
@@ -41,6 +41,7 @@ export const RsvpPage: React.FC = () => {
   const [info, setInfo] = useState<RsvpInfo | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<RsvpStatus | null>(null);
+  const [googleCalendarUrl, setGoogleCalendarUrl] = useState('');
 
   useEffect(() => {
     api
@@ -48,6 +49,15 @@ export const RsvpPage: React.FC = () => {
       .then(setInfo)
       .catch((err: any) => setError(err.message || 'This link is not valid.'));
   }, [token]);
+
+  // The final-time text says "Add it to your calendar" and links here, so offer the same buttons as the event page
+  useEffect(() => {
+    if (!info?.can_add_to_calendar) return;
+    api
+      .getGoogleCalendarUrl(info.event_id)
+      .then((res) => setGoogleCalendarUrl(res.url))
+      .catch(() => {});
+  }, [info?.event_id, info?.can_add_to_calendar]);
 
   const choose = async (status: RsvpStatus) => {
     setSaving(status);
@@ -102,6 +112,20 @@ export const RsvpPage: React.FC = () => {
               <MapPin className="w-4 h-4 mt-0.5 text-zinc-400 shrink-0" />
               <span>{info.location}</span>
             </p>
+          )}
+          {info.can_add_to_calendar && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <a href={`/api/events/${info.event_id}/export.ics`} download className="pill pill-dark !py-2 !px-4 !text-xs">
+                <Download className="w-3.5 h-3.5" />
+                <span>Download .ics</span>
+              </a>
+              {googleCalendarUrl && (
+                <a href={googleCalendarUrl} target="_blank" rel="noreferrer" className="pill pill-dark !py-2 !px-4 !text-xs">
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Google Calendar</span>
+                </a>
+              )}
+            </div>
           )}
         </div>
 

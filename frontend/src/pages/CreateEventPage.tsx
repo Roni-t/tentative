@@ -310,12 +310,13 @@ export const CreateEventPage: React.FC = () => {
     if (step === 2) {
       return (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
+          {/* minmax(0, 1fr) + min-w-0: a wide time picker can't push its neighbour over or off screen (DEV-178) */}
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
+            <div className="min-w-0">
               <label className="block text-sm font-medium text-zinc-300 mb-2">Earliest</label>
               <input type="time" value={dailyStartTime} onChange={(e) => setDailyStartTime(e.target.value)} className={inputClass} />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-sm font-medium text-zinc-300 mb-2">Latest</label>
               <input type="time" value={dailyEndTime} onChange={(e) => setDailyEndTime(e.target.value)} className={inputClass} />
             </div>
@@ -361,7 +362,7 @@ export const CreateEventPage: React.FC = () => {
         <div className="space-y-5">
           <p className="text-sm text-zinc-400">All of these are optional. You can skip this screen.</p>
 
-          <div>
+          <div className="min-w-0">
             <label className="block text-sm font-medium text-zinc-300 mb-2">Reply by</label>
             <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className={inputClass} />
             <p className="text-xs text-zinc-500 mt-2">

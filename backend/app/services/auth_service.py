@@ -152,7 +152,8 @@ class AuthService:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PHONE_ALREADY_REGISTERED)
         return self.send_code(normalized, db)
 
-    def complete_registration(self, phone: str, name: str, code: str, db: Session) -> Tuple[User, str, datetime]:
+    def complete_registration(self, phone: str, name: str, code: str, db: Session,
+                              sms_opt_in: bool = False) -> Tuple[User, str, datetime]:
         clean_name = _parse_name(name)
         normalized = _parse_phone(phone)
         p_hash = hash_phone(normalized)
@@ -166,6 +167,7 @@ class AuthService:
             phone_number_encrypted=encrypt_phone(normalized),
             phone_hash=p_hash,
             is_admin=(normalized == normalize_phone(settings.ADMIN_PHONE)),
+            host_alerts_opt_in=bool(sms_opt_in),
             created_at=datetime.now(timezone.utc),
         )
         db.add(user)
@@ -175,6 +177,12 @@ class AuthService:
             db.rollback()
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=PHONE_ALREADY_REGISTERED)
         db.refresh(user)
+
+        if sms_opt_in:
+            # The signup box covers events they're invited to as well as ones they host
+            from app.services.messaging_service import messaging_service
+            messaging_service.record_consent(p_hash, "signup", db)
+            messaging_service.send_opt_in_confirmation(normalized, db, recipient=user.name)
 
         token, expires_at = self.start_session(user, keep_signed_in=True, db=db)
         return user, token, expires_at

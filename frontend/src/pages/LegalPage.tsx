@@ -10,7 +10,24 @@ const TERMS = parseLegal(termsText);
 // Email addresses and web addresses in the text become links
 const LINKABLE = /(https?:\/\/[^\s)]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
 
+// **word** in the policy files is shown in bold (DEV-187: HELP and STOP stand out in the SMS section)
+const BOLD = /\*\*([^*]+)\*\*/g;
+
 const Linked: React.FC<{ text: string }> = ({ text }) => (
+  <>
+    {text.split(BOLD).map((chunk, j) =>
+      j % 2 === 1 ? (
+        <strong key={j} className="font-semibold text-zinc-100">
+          {chunk}
+        </strong>
+      ) : (
+        <LinkedPlain key={j} text={chunk} />
+      )
+    )}
+  </>
+);
+
+const LinkedPlain: React.FC<{ text: string }> = ({ text }) => (
   <>
     {text.split(LINKABLE).map((part, i) => {
       if (i % 2 === 0) return part;

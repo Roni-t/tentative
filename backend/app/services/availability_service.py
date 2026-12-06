@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.security import ensure_utc, generate_secure_token
 from app.models.availability import Availability
 from app.models.event import Event
-from app.models.invitee import Invitee
+from app.models.invitee import Invitee, RemovedInviteLink
 from app.models.user import User
 from app.schemas.availability import AvailabilitySubmitPayload, AvailabilitySubmitResponse, TimeSlot
 from app.services.event_service import event_service
@@ -50,6 +50,12 @@ class AvailabilityService:
                 return requested
         return None
 
+    def _reject_removed_link(self, token: Optional[str], db: Session) -> None:
+        """The host removed this invitee (DEV-176): their personal link no longer works."""
+        if token and db.query(RemovedInviteLink).filter(RemovedInviteLink.token == token.strip()).first():
+            raise HTTPException(status_code=status.HTTP_410_GONE,
+                                detail="This link is no longer active. Ask the host for a new one.")
+
     def _token_is_used(self, token: str, db: Session) -> bool:
         return bool(
             db.query(Invitee.id).filter(Invitee.response_token == token).first()
@@ -66,6 +72,8 @@ class AvailabilityService:
         event = db.query(Event).filter(Event.id == event_id).first()
         if not event:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+
+        self._reject_removed_link(payload.edit_token, db)
 
         if event.status == "canceled":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Event has been canceled.")
@@ -136,6 +144,7 @@ class AvailabilityService:
         current_user: Optional[User],
         db: Session
     ) -> List[TimeSlot]:
+        self._reject_removed_link(edit_token, db)
         edit_token = self._find_response_token(event_id, edit_token, current_user, db)
         if not edit_token:
             return []

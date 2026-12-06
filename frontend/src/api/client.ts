@@ -1,4 +1,4 @@
-import type { AuthResponse, CodeSentResponse, DevSmsNotice, HostUpdateResult, Invitee, RsvpPage, RsvpStatus, User } from '../types';
+import type { AuthResponse, CodeSentResponse, DevSmsNotice, Guest, HostUpdateResult, Invitee, RsvpPage, RsvpStatus, TimeSlot, User } from '../types';
 
 const API_BASE = '/api';
 
@@ -39,11 +39,18 @@ class ApiClient {
     return localStorage.getItem(`tentative_edit_token_${eventId}`);
   }
 
-  setEditToken(eventId: number | string, token: string | null) {
+  // The name this browser last answered with, so a shared device can say whose answer it is (DEV-183)
+  getEditName(eventId: number | string): string | null {
+    return localStorage.getItem(`tentative_edit_name_${eventId}`);
+  }
+
+  setEditToken(eventId: number | string, token: string | null, name?: string) {
     if (token) {
       localStorage.setItem(`tentative_edit_token_${eventId}`, token);
+      if (name) localStorage.setItem(`tentative_edit_name_${eventId}`, name);
     } else {
       localStorage.removeItem(`tentative_edit_token_${eventId}`);
+      localStorage.removeItem(`tentative_edit_name_${eventId}`);
     }
   }
 
@@ -78,6 +85,11 @@ class ApiClient {
       throw err;
     }
 
+    // 204 No Content (e.g. removing an invitee) has no body to read
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
     // Check if response is empty or blob/text
     const contentType = res.headers.get('content-type');
     if (contentType && contentType.includes('application/json')) {
@@ -94,10 +106,10 @@ class ApiClient {
     });
   }
 
-  async registerVerify(name: string, phone: string, code: string) {
+  async registerVerify(name: string, phone: string, code: string, smsOptIn = false) {
     const data = await this.request<AuthResponse>('/auth/register/verify', {
       method: 'POST',
-      body: JSON.stringify({ name, phone, code }),
+      body: JSON.stringify({ name, phone, code, sms_opt_in: smsOptIn }),
     });
     return data;
   }
@@ -140,8 +152,14 @@ class ApiClient {
     return this.request<any[]>('/events');
   }
 
+  // The saved invitee token lets invitees without an account get the invitee view (read-only guest list)
+  private viewerQuery(eventId: number | string) {
+    const token = this.getEditToken(eventId);
+    return token ? `?token=${encodeURIComponent(token)}` : '';
+  }
+
   async getEvent(id: number | string) {
-    return this.request<any>(`/events/${id}`);
+    return this.request<any>(`/events/${id}${this.viewerQuery(id)}`);
   }
 
   async updateEvent(id: number | string, payload: any) {
@@ -175,6 +193,14 @@ class ApiClient {
     return this.request<any[]>(`/events/${id}/changelog`);
   }
 
+  // NF-10 Import availability from an external calendar file (Reese); used for DEV-179
+  async importCalendar(eventId: number | string, icsText: string) {
+    return this.request<{ busy_events_found: number; total_slots: number; free_slots: TimeSlot[] }>(
+      `/events/${eventId}/availability/import-ics`,
+      { method: 'POST', body: JSON.stringify({ ics_text: icsText }) },
+    );
+  }
+
   async getGoogleCalendarUrl(id: number | string) {
     return this.request<{ url: string }>(`/events/${id}/google-calendar-url`);
   }
@@ -205,6 +231,16 @@ class ApiClient {
     );
   }
 
+  // Events the current user is invited to (DEV-175)
+  async listAttendingEvents() {
+    return this.request<any[]>('/events/attending');
+  }
+
+  // The invitee list as invitees see it: names and status only (DEV-175)
+  async listGuests(eventId: number | string) {
+    return this.request<Guest[]>(`/events/${eventId}/guests${this.viewerQuery(eventId)}`);
+  }
+
   // Invitees
   async listInvitees(eventId: number | string) {
     return this.request<Invitee[]>(`/events/${eventId}/invitees`);
@@ -215,6 +251,11 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ name }),
     });
+  }
+
+  // Host removes an invitee: their response is deleted and their personal link stops working (DEV-176)
+  async removeInvitee(eventId: number | string, inviteeId: number) {
+    return this.request<void>(`/events/${eventId}/invitees/${inviteeId}`, { method: 'DELETE' });
   }
 
   async newInviteeLink(eventId: number | string, inviteeId: number) {
@@ -228,10 +269,22 @@ class ApiClient {
     });
   }
 
-  async verifyInviteePhone(token: string, phone: string, code: string) {
-    return this.request<{ message: string; account_created: boolean }>(`/invite/${token}/phone/verify`, {
+  // DEV-185: the texts box is required, the host-updates box is optional. No account is made here.
+  async verifyInviteePhone(token: string, phone: string, code: string, textsOptIn: boolean, hostUpdatesOptIn: boolean) {
+    return this.request<{ message: string; has_account: boolean; account_claim: string }>(
+      `/invite/${token}/phone/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ phone, code, texts_opt_in: textsOptIn, host_updates_opt_in: hostUpdatesOptIn }),
+      }
+    );
+  }
+
+  // They said yes to saving this response to an account (new or existing). Signs them in by cookie.
+  async saveInviteeToAccount(token: string, accountClaim: string) {
+    return this.request<AuthResponse>(`/invite/${token}/account`, {
       method: 'POST',
-      body: JSON.stringify({ phone, code }),
+      body: JSON.stringify({ account_claim: accountClaim }),
     });
   }
 
@@ -242,7 +295,7 @@ class ApiClient {
       body: JSON.stringify({ participant_name: participantName, edit_token: editToken || this.getEditToken(eventId), slots }),
     });
     if (data.edit_token) {
-      this.setEditToken(eventId, data.edit_token);
+      this.setEditToken(eventId, data.edit_token, participantName);
     }
     return data;
   }

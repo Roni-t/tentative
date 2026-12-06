@@ -8,7 +8,7 @@ import { AvailabilityGrid } from '../components/AvailabilityGrid';
 import { TextOptIn } from '../components/TextOptIn';
 import { ShareLinkQrButton } from '../components/ShareLinkQrButton';
 import { LegalNote, TermsLink } from '../components/LegalLinks';
-import { Calendar, User as UserIcon, Check, ArrowRight, Sparkles, MapPin, Clock } from 'lucide-react';
+import { Calendar, User as UserIcon, Check, ArrowLeft, ArrowRight, Sparkles, MapPin, Clock } from 'lucide-react';
 
 export const RespondAvailabilityPage: React.FC = () => {
   const { id, token } = useParams<{ id?: string; token?: string }>();
@@ -24,6 +24,9 @@ export const RespondAvailabilityPage: React.FC = () => {
   const [selectedSlots, setSelectedSlots] = useState<TimeSlot[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [savedToken, setSavedToken] = useState<string | null>(null);
+  // On the group link: the name this browser already answered as. Anyone else on the same phone (or in
+  // another incognito window) would otherwise edit that answer instead of adding their own (DEV-183).
+  const [answeredAs, setAnsweredAs] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -37,10 +40,18 @@ export const RespondAvailabilityPage: React.FC = () => {
           return;
         }
         setEvent(ev);
+        // Remember an invitee's personal link in this browser, so the event page knows them even before
+        // they answer or without an account. Not for hosts opening someone else's link.
+        if (inviteToken && !ev.is_host && !ev.is_cohost) api.setEditToken(ev.id, inviteToken);
 
         // Preload any existing slots for this edit token
         const existingSlots = await api.getMyAvailability(ev.id, inviteToken);
         setSelectedSlots(existingSlots);
+        if (token && !inviteToken && api.getEditToken(ev.id) && existingSlots.length > 0) {
+          const name = api.getEditName(ev.id) || '';
+          setAnsweredAs(name);
+          if (name) setParticipantName(name);
+        }
       } catch (err: any) {
         if (err.status === 410) {
           navigate('/expired');
@@ -59,6 +70,15 @@ export const RespondAvailabilityPage: React.FC = () => {
       setParticipantName(user.name);
     }
   }, [user]);
+
+  // Start a new answer on this device and leave the earlier person's answer as it is
+  const answerAsSomeoneElse = () => {
+    if (!event) return;
+    api.setEditToken(event.id, null);
+    setSelectedSlots([]);
+    setParticipantName('');
+    setAnsweredAs(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,6 +125,15 @@ export const RespondAvailabilityPage: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-4 sm:space-y-8">
+      {/* Same page for hosts and invitees, so everyone gets the way back (DEV-177) */}
+      <Link
+        to={`/events/${event.id}`}
+        className="inline-flex items-center space-x-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+      >
+        <ArrowLeft className="w-3.5 h-3.5" />
+        <span>Back to event page</span>
+      </Link>
+
       {/* Event Header */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-zinc-800 space-y-3">
         <div className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
@@ -128,6 +157,28 @@ export const RespondAvailabilityPage: React.FC = () => {
 
       {/* Participant Form */}
       <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
+        {/* Logged-in people are known by their account, so this is only for guests */}
+        {answeredAs !== null && !user && (
+          <div className="glass-panel px-5 py-4 rounded-3xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-zinc-300">
+              {answeredAs ? (
+                <>
+                  This device already answered as <span className="font-semibold text-white">{answeredAs}</span>. Saving
+                  will update that answer.
+                </>
+              ) : (
+                'This device already answered. Saving will update that answer.'
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={answerAsSomeoneElse}
+              className="shrink-0 px-4 py-2 rounded-full text-xs font-semibold text-white glass-card hover:bg-white/10 cursor-pointer"
+            >
+              {answeredAs ? `I'm not ${answeredAs}` : "I'm someone else"}
+            </button>
+          </div>
+        )}
         <div className="glass-panel p-6 rounded-3xl border border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="w-full sm:max-w-xs space-y-1">
             <label className="block text-xs font-semibold text-zinc-300">
@@ -170,6 +221,41 @@ export const RespondAvailabilityPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* NF-10 (Reese) / DEV-179: pre-fill from a calendar file; free slots get selected, nothing is saved yet.
+            Hidden once a time is set, since availability is locked then. */}
+        {event.status === 'collecting' && (
+        <div className="glass-panel p-4 rounded-3xl border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-zinc-300">
+            Import your calendar (.ics from Google, Apple or Outlook) to mark the times you are free.
+            <span className="block text-[11px] text-zinc-500">Only start and end times are read. Review the grid, then save.</span>
+          </div>
+          <label className="pill pill-dark !py-2 !px-4 !text-xs cursor-pointer focus-within:ring-2 focus-within:ring-white/60">
+            <span>Import calendar (.ics)</span>
+            <input
+              type="file"
+              accept=".ics,text/calendar"
+              aria-label="Import calendar (.ics)"
+              className="sr-only"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file || !event) return;
+                try {
+                  const res = await api.importCalendar(event.id, await file.text());
+                  setSelectedSlots(res.free_slots);
+                  showToast(
+                    `Found ${res.busy_events_found} busy ${res.busy_events_found === 1 ? 'event' : 'events'}; marked ${res.free_slots.length} of ${res.total_slots} slots as free. Review, then save.`,
+                    'success',
+                  );
+                } catch (err: any) {
+                  showToast(err.message || 'Could not read that calendar file.', 'error');
+                }
+              }}
+            />
+          </label>
+        </div>
+        )}
 
         {/* Availability Painter Grid */}
         <div className="glass-panel p-2.5 sm:p-8 rounded-3xl border border-zinc-800">

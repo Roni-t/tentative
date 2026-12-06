@@ -21,3 +21,5 @@ class RsvpPage(BaseModel):
     closed_reason: Optional[str] = None
     capacity_limit: Optional[int] = None
     spots_left: Optional[int] = None
+    # The finalized-time text sends people here to add the event to their calendar (DEV-113)
+    can_add_to_calendar: bool = False

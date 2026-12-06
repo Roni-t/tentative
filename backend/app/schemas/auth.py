@@ -17,6 +17,8 @@ class RegisterVerifyPayload(BaseModel):
     name: str = Field(..., max_length=512)
     phone: str = Field(..., max_length=64)
     code: str = Field(..., max_length=16)
+    # The separate, unchecked SMS box (DEV-186): texts about events they host and events they're invited to
+    sms_opt_in: bool = False
 
 
 class LoginRequestCodePayload(BaseModel):

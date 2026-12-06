@@ -53,6 +53,8 @@ export interface Event {
   is_cohost: boolean;
   respondents_count: number;
   co_hosts: string[];
+  /** The viewer's account is on this event's invitee list (DEV-175). */
+  is_invitee?: boolean;
 }
 
 export interface TimeSlot {
@@ -91,6 +93,15 @@ export interface HostUpdateResult {
   message: string;
 }
 
+// The invitee list as invitees see it (DEV-175): names and status only, no links
+export interface Guest {
+  id: number;
+  name: string;
+  responded: boolean;
+  joined_via_link: boolean;
+  rsvp_status?: RsvpStatus | null;
+}
+
 // What an invitee's RSVP link shows (DEV-167)
 export interface RsvpPage {
   event_id: number;
@@ -105,6 +116,7 @@ export interface RsvpPage {
   closed_reason?: string | null;
   capacity_limit?: number | null;
   spots_left?: number | null;
+  can_add_to_calendar: boolean;
 }
 
 export interface ChangeLog {

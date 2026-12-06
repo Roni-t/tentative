@@ -39,7 +39,8 @@ class TwilioSMSAdapter:
         return self._send(phone, f"Your Tentative verification code is: {code}. Valid for 5 minutes.")
 
     def send_notification(self, phone, message):
-        return self._send(phone, f"[Tentative] {message}")
+        # Messages come from sms_templates already branded, word for word as registered
+        return self._send(phone, message)
 
     def _send(self, phone, body):
         if not (self.client and self.from_phone):

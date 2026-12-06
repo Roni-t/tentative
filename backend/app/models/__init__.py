@@ -23,4 +23,4 @@ __all__ = [
     "RecurrenceRule",
     "BugReport",
 ]
-from app.models.invitee import Invitee, SmsOptOut
+from app.models.invitee import Invitee, RemovedInviteLink, SmsConsent, SmsOptOut

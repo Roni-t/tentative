@@ -49,8 +49,10 @@ class Settings(BaseSettings):
         "http://frontend:80",
     ]
 
-    # Links in outgoing texts point here
-    PUBLIC_APP_URL: str = os.getenv("PUBLIC_APP_URL", "http://localhost:8080")
+    # Links in outgoing texts point here. Links the host copies in the app use the page's own address instead.
+    PUBLIC_APP_URL: str = os.getenv("PUBLIC_APP_URL", "https://tentative-frontend.onrender.com").rstrip("/")
+    # Named in the HELP reply and the policies; must match the A2P 10DLC campaign registration
+    SUPPORT_EMAIL: str = os.getenv("SUPPORT_EMAIL", "kxn210043@utdallas.edu")
 
     # FR-18: remind non-responders this many hours before the response deadline
     REMINDER_LEAD_HOURS: int = 24
