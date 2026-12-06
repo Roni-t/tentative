@@ -39,11 +39,18 @@ class ApiClient {
     return localStorage.getItem(`tentative_edit_token_${eventId}`);
   }
 
-  setEditToken(eventId: number | string, token: string | null) {
+  // The name this browser last answered with, so a shared device can say whose answer it is (DEV-183)
+  getEditName(eventId: number | string): string | null {
+    return localStorage.getItem(`tentative_edit_name_${eventId}`);
+  }
+
+  setEditToken(eventId: number | string, token: string | null, name?: string) {
     if (token) {
       localStorage.setItem(`tentative_edit_token_${eventId}`, token);
+      if (name) localStorage.setItem(`tentative_edit_name_${eventId}`, name);
     } else {
       localStorage.removeItem(`tentative_edit_token_${eventId}`);
+      localStorage.removeItem(`tentative_edit_name_${eventId}`);
     }
   }
 
@@ -276,7 +283,7 @@ class ApiClient {
       body: JSON.stringify({ participant_name: participantName, edit_token: editToken || this.getEditToken(eventId), slots }),
     });
     if (data.edit_token) {
-      this.setEditToken(eventId, data.edit_token);
+      this.setEditToken(eventId, data.edit_token, participantName);
     }
     return data;
   }
