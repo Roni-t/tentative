@@ -1,7 +1,7 @@
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_current_user_optional
 from app.core.rate_limiter import rate_limit
 from app.database import get_db
 from app.models.user import User
@@ -47,9 +47,11 @@ def remove_invitee(event_id: int, invitee_id: int, current_user: User = Depends(
 
 
 @router.get("/api/events/{event_id}/guests", response_model=List[GuestOut])
-def list_guests(event_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """The invitee list for hosts and invitees: names and response or RSVP status, no links (DEV-175)."""
-    return invitee_service.list_guests(event_id, current_user, db)
+def list_guests(event_id: int, token: Optional[str] = Query(None, max_length=64),
+                current_user: Optional[User] = Depends(get_current_user_optional), db: Session = Depends(get_db)):
+    """The invitee list for hosts and invitees: names and response or RSVP status, no links (DEV-175).
+    Invitees without an account pass the token saved in their browser."""
+    return invitee_service.list_guests(event_id, current_user, db, token=token)
 
 
 @router.post("/api/events/{event_id}/invitees/{invitee_id}/new-link", response_model=InviteeOut)

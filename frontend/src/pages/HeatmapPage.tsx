@@ -99,7 +99,8 @@ export const HeatmapPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <Link
-            to={token ? `/share/${token}` : `/events/${event.id}`}
+            // /share/:token only redirects back here, so group-link visitors go to the event page too
+            to={`/events/${event.id}`}
             className="inline-flex items-center space-x-1.5 text-xs text-slate-400 hover:text-white mb-2 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />

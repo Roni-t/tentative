@@ -50,7 +50,7 @@ The project has no database migrations. If the tables change (for example after 
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Twilio account, only needed when `SMS_PROVIDER=twilio` |
 | `TWILIO_PHONE_NUMBER` | Number that sends reminders and other texts |
 | `TWILIO_VERIFY_SERVICE_SID` | Twilio Verify service (`VA...`) that sends and checks sign-in codes |
-| `PUBLIC_APP_URL` | Base URL used in links inside texts |
+| `PUBLIC_APP_URL` | Base URL used in links inside texts. Defaults to `https://tentative-frontend.onrender.com` |
 | `SEED_ON_STARTUP` | Adds demo data when `true` |
 | `ADMIN_NAME`, `ADMIN_PHONE` | Admin account created at startup |
 

@@ -145,8 +145,14 @@ class ApiClient {
     return this.request<any[]>('/events');
   }
 
+  // The saved invitee token lets invitees without an account get the invitee view (read-only guest list)
+  private viewerQuery(eventId: number | string) {
+    const token = this.getEditToken(eventId);
+    return token ? `?token=${encodeURIComponent(token)}` : '';
+  }
+
   async getEvent(id: number | string) {
-    return this.request<any>(`/events/${id}`);
+    return this.request<any>(`/events/${id}${this.viewerQuery(id)}`);
   }
 
   async updateEvent(id: number | string, payload: any) {
@@ -225,7 +231,7 @@ class ApiClient {
 
   // The invitee list as invitees see it: names and status only (DEV-175)
   async listGuests(eventId: number | string) {
-    return this.request<Guest[]>(`/events/${eventId}/guests`);
+    return this.request<Guest[]>(`/events/${eventId}/guests${this.viewerQuery(eventId)}`);
   }
 
   // Invitees

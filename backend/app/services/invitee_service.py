@@ -134,17 +134,29 @@ class InviteeService:
             return None
         return db.query(Invitee).filter(Invitee.event_id == event_id, Invitee.phone_hash == user.phone_hash).first()
 
+    def viewer_invitee(self, event_id: int, token: Optional[str], user: Optional[User], db: Session) -> Optional[Invitee]:
+        """The viewer's invitee entry: from the personal or group-link token saved in their browser, else their account.
+
+        Invitees who never made an account are only known by that token. A removed invitee's row is gone, so
+        their old token no longer matches.
+        """
+        if token:
+            mine = db.query(Invitee).filter(Invitee.event_id == event_id, Invitee.response_token == token).first()
+            if mine:
+                return mine
+        return self.invitee_for_user(event_id, user, db)
+
     def attending_events(self, user: User, db: Session) -> List[Event]:
         """Events the user is invited to, leaving out ones they host or co-host."""
         event_ids = [i.event_id for i in db.query(Invitee).filter(Invitee.phone_hash == user.phone_hash).all()]
         events = db.query(Event).filter(Event.id.in_(event_ids)).order_by(Event.created_at.desc()).all()
         return [e for e in events if not event_service.is_host_or_cohost(e, user, db)]
 
-    def list_guests(self, event_id: int, user: User, db: Session) -> List[Dict]:
+    def list_guests(self, event_id: int, user: Optional[User], db: Session, token: Optional[str] = None) -> List[Dict]:
         event = db.query(Event).filter(Event.id == event_id).first()
         if not event:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
-        if not (event_service.is_host_or_cohost(event, user, db) or self.invitee_for_user(event_id, user, db)):
+        if not (event_service.is_host_or_cohost(event, user, db) or self.viewer_invitee(event_id, token, user, db)):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only people on this event can see who's invited.")
         rows = db.query(Invitee).filter(Invitee.event_id == event_id).order_by(Invitee.created_at, Invitee.id).all()
         return [{"id": i.id, "name": i.name, "responded": i.responded_at is not None,
