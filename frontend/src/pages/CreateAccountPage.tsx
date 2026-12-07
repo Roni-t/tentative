@@ -250,8 +250,8 @@ export const CreateAccountPage: React.FC = () => {
                 <p className="flex items-start space-x-2 text-[11px] text-zinc-400">
                   <Lock className="w-3.5 h-3.5 text-zinc-300 shrink-0 mt-px" />
                   <span>
-                    Your phone number is encrypted before it's saved. It's only used to sign you in and send event
-                    invites. Your account isn't created until you verify.
+                    Your phone number is encrypted before it's saved. It's only used to sign you in and, if you opted
+                    in, text you about your events. Your account isn't created until you verify.
                   </span>
                 </p>
 
